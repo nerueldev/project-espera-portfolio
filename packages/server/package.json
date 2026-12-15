@@ -1,0 +1,26 @@
+{
+  "name": "@espera/server",
+  "version": "2.0.0-beta.1",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx src/dev-server.ts",
+    "dev:wrangler": "wrangler dev",
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@espera/shared": "*",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250224.0",
+    "@types/node": "^22.20.4",
+    "@types/sql.js": "^1.4.9",
+    "sql.js": "^1.12.0",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.171.0"
+  }
+}

@@ -1,0 +1,287 @@
+/*
+ * Demo onboarding + demo bar. Plain CSS layered on the index.css tokens (RGB channels),
+ * so light/dark follow [data-theme] automatically. No external assets.
+ * Layout reacts to its own width via container queries (sidebar eats desktop width).
+ */
+
+/* ---------- Workspace ---------- */
+.dm-ws { container: dm / inline-size; }
+
+.dm-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.022em;
+  color: rgb(var(--fg));
+}
+.dm-sub {
+  margin-top: 6px;
+  max-width: 34rem;
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgb(var(--fg-2));
+}
+@container dm (min-width: 640px) {
+  .dm-title { font-size: 32px; letter-spacing: -0.032em; line-height: 1.22; }
+  .dm-sub { margin-top: 10px; font-size: 15px; }
+}
+
+.dm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+@container dm (min-width: 640px) { .dm-grid { gap: 16px; margin-top: 32px; } }
+
+/* ---------- Cards (whole card clickable via the stretched CTA) ---------- */
+.dm-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgb(var(--card));
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+.dm-card:hover { box-shadow: var(--shadow-sm), 0 10px 30px -8px rgb(var(--accent) / 0.22); }
+.dm-ws[data-busy] .dm-card:not([data-busy]) { opacity: 0.5; }
+
+.dm-stretch { position: static; }
+.dm-stretch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+}
+.dm-card .dm-stretch::after { border-radius: 20px; }
+.dm-stretch:focus-visible { outline: none; }
+.dm-stretch:focus-visible::after { box-shadow: inset 0 0 0 2px rgb(var(--accent)); }
+.dm-stretch:disabled { cursor: default; }
+
+/* ---------- Featured orchestration panel ---------- */
+.dm-feature { grid-column: 1 / -1; display: grid; }
+.dm-feature-body { padding: 16px 18px 18px; }
+.dm-feature-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: rgb(var(--fg));
+}
+.dm-feature-text {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: rgb(var(--fg-2));
+}
+.dm-feature-cta { margin-top: 16px; width: 100%; height: 46px; border-radius: 14px; font-size: 15px; }
+
+@container dm (min-width: 820px) {
+  .dm-feature { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .dm-feature-body {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px 12px 40px 40px;
+  }
+  .dm-feature-title { font-size: 22px; }
+  .dm-feature-text { margin-top: 10px; font-size: 14.5px; max-width: 26rem; }
+  .dm-feature-cta { margin-top: 28px; width: auto; align-self: flex-start; padding: 0 22px; }
+}
+
+/* Indigo-tinted stage with a faded dot grid */
+.dm-stage {
+  container: dmart / inline-size;
+  position: relative;
+  margin: 6px 6px 0;
+  aspect-ratio: 2 / 1;
+  border-radius: 15px;
+  background:
+    radial-gradient(110% 90% at 12% 0%, rgb(var(--accent) / 0.17), transparent 58%),
+    radial-gradient(80% 90% at 100% 100%, rgb(var(--accent) / 0.11), transparent 62%),
+    linear-gradient(180deg, rgb(var(--accent) / 0.05), rgb(var(--accent) / 0.02));
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.12);
+}
+.dm-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: radial-gradient(rgb(var(--accent) / 0.28) 1px, transparent 1.3px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 25%, transparent 80%);
+  opacity: 0.7;
+}
+@container dm (min-width: 560px) { .dm-stage { aspect-ratio: 5 / 2; margin: 8px 8px 0; } }
+@container dm (min-width: 820px) { .dm-stage { aspect-ratio: auto; min-height: 320px; margin: 10px; } }
+
+.dm-flow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dm-edge {
+  fill: none;
+  stroke: rgb(var(--accent) / 0.6);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.dm-edge-back { stroke: rgb(var(--accent) / 0.38); stroke-dasharray: 3 5; }
+
+@keyframes dm-rise { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.dm-node {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-50%, -50%);
+  animation: dm-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dm-node:nth-child(3) { animation-delay: 0.06s; }
+.dm-node:nth-child(4) { animation-delay: 0.12s; }
+.dm-node:nth-child(5) { animation-delay: 0.18s; }
+.dm-node-mark { display: block; border-radius: 10px; box-shadow: 0 0 0 3px rgb(var(--card)), 0 6px 16px -4px rgb(20 20 50 / 0.3); }
+.dm-node-name { font-size: 11px; font-weight: 600; line-height: 1; color: rgb(var(--fg-2)); }
+.dm-node-role { display: none; }
+.dm-node-text { display: flex; flex-direction: column; align-items: center; }
+.dm-node-lead .dm-node-mark { box-shadow: 0 0 0 3px rgb(var(--card)), 0 0 0 5px rgb(var(--accent) / 0.35), 0 8px 20px -4px rgb(var(--accent) / 0.45); }
+.dm-gate {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: rgb(var(--accent));
+  background: rgb(var(--card));
+  box-shadow: 0 0 0 1.5px rgb(var(--accent) / 0.5);
+}
+
+@container dmart (min-width: 440px) {
+  .dm-node {
+    flex-direction: row;
+    gap: 10px;
+    padding: 7px 14px 7px 7px;
+    border-radius: 14px;
+    background: rgb(var(--card));
+    box-shadow: 0 0 0 1px rgb(var(--accent) / 0.12), 0 1px 2px rgb(20 20 40 / 0.06), 0 10px 24px -10px rgb(var(--accent) / 0.35);
+  }
+  .dm-node-mark { box-shadow: none; }
+  .dm-node-lead .dm-node-mark { box-shadow: none; }
+  .dm-node-lead { box-shadow: 0 0 0 1.5px rgb(var(--accent) / 0.45), 0 12px 28px -10px rgb(var(--accent) / 0.5); }
+  .dm-node-text { align-items: flex-start; gap: 3px; }
+  .dm-node-name { font-size: 13px; color: rgb(var(--fg)); }
+  .dm-node-role { display: block; font-size: 11.5px; line-height: 1; color: rgb(var(--fg-3)); white-space: nowrap; }
+  .dm-gate { box-shadow: none; background: rgb(var(--accent) / 0.12); width: 32px; height: 32px; }
+}
+
+/* ---------- Secondary tiles ---------- */
+.dm-tile { display: flex; flex-direction: column; }
+.dm-tile-art {
+  position: relative;
+  height: 74px;
+  margin: 6px 6px 0;
+  border-radius: 15px;
+  overflow: hidden;
+}
+.dm-tile-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dm-art-debate {
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgb(var(--accent) / 0.1), transparent 60%),
+    rgb(var(--surface) / 0.65);
+}
+.dm-art-memory {
+  background:
+    radial-gradient(90% 120% at 100% 100%, rgb(var(--accent) / 0.12), transparent 60%),
+    rgb(var(--surface) / 0.65);
+}
+.dm-tile-body { display: flex; flex: 1; flex-direction: column; padding: 11px 13px 13px; }
+.dm-tile-title { font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; color: rgb(var(--fg)); }
+.dm-tile-text { display: none; margin-top: 4px; font-size: 13.5px; line-height: 1.6; color: rgb(var(--fg-2)); }
+.dm-link-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgb(var(--accent));
+  text-align: left;
+}
+.dm-link-cta svg { width: 15px; height: 15px; transition: transform 0.2s ease; }
+.dm-card:hover .dm-link-cta svg { transform: translateX(2px); }
+
+@container dm (min-width: 640px) {
+  .dm-tile-art { height: 140px; margin: 8px 8px 0; }
+  .dm-tile-body { padding: 18px 20px 20px; }
+  .dm-tile-title { font-size: 16px; }
+  .dm-tile-text { display: block; }
+  .dm-link-cta { padding-top: 14px; font-size: 14px; }
+}
+
+/* SVG paint, theme-aware */
+.dm-p-card { fill: rgb(var(--card)); }
+.dm-p-ink { fill: rgb(var(--fg-3) / 0.35); }
+.dm-p-ink-soft { fill: rgb(var(--fg-3) / 0.2); }
+.dm-p-accent { fill: rgb(var(--accent)); }
+.dm-p-accent-soft { fill: rgb(var(--accent) / 0.14); }
+.dm-p-onaccent { fill: rgb(var(--accent-fg) / 0.85); }
+.dm-s-line { stroke: rgb(var(--line)); }
+.dm-s-ghost { fill: none; stroke: rgb(var(--fg-3) / 0.55); stroke-dasharray: 3 3; }
+.dm-s-accent { fill: none; stroke: rgb(var(--accent) / 0.55); stroke-dasharray: 3 4; }
+.dm-shadow { filter: drop-shadow(0 1px 1.5px rgb(20 20 40 / 0.12)); }
+
+.dm-note { margin-top: 14px; font-size: 12px; line-height: 1.6; color: rgb(var(--fg-3)); }
+@container dm (min-width: 640px) { .dm-note { margin-top: 20px; font-size: 12.5px; } }
+
+/* ---------- Compact (repeat visits on phones) ---------- */
+.dm-compact-title { font-size: 13px; font-weight: 600; color: rgb(var(--fg-2)); padding: 0 4px; }
+.dm-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.dm-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+}
+.dm-chip .dm-stretch::after { border-radius: 16px; }
+.dm-chip-lead {
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgb(var(--accent) / 0.14), transparent 65%),
+    rgb(var(--card));
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgb(var(--accent) / 0.18);
+}
+.dm-chip-glyph { display: block; height: 24px; width: auto; }
+.dm-chip-label { font-size: 13px; font-weight: 600; line-height: 1.3; color: rgb(var(--fg)); text-align: left; }
+
+/* ---------- Demo bar ---------- */
+.dm-bar {
+  background:
+    linear-gradient(90deg, rgb(var(--accent) / 0.1), rgb(var(--accent) / 0.04) 55%, transparent),
+    rgb(var(--bg));
+  box-shadow: inset 0 -1px 0 rgb(var(--accent) / 0.14);
+}
+.dm-bar-reset {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--fg-2));
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.dm-bar-reset:hover { background: var(--hover); color: rgb(var(--fg)); }
+.dm-bar-reset:active { background: var(--active); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-node { animation: none; }
+  .dm-card, .dm-link-cta svg { transition: none; }
+}

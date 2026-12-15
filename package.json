@@ -1,0 +1,44 @@
+{
+  "name": "project-espera",
+  "version": "2.0.0-beta.1",
+  "description": "Personal multi-agent workspace with persistent memory, delegated tasks and real-time progress.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nerueldev/project-espera-portfolio.git"
+  },
+  "homepage": "https://nerueldev.github.io/project-espera-portfolio/",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "demo": "npm run demo --workspace=@espera/client",
+    "build:offline": "npm run build:offline --workspace=@espera/client",
+    "build:demo": "npm run build:demo --workspace=@espera/client",
+    "preview:demo": "npm run preview:demo --workspace=@espera/client",
+    "test:exports": "node scripts/check-demo.mjs",
+    "test:demo": "playwright test -c playwright.demo.config.ts",
+    "dev:server": "npm run dev --workspace=@espera/server",
+    "dev:client": "npm run dev --workspace=@espera/client",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,green\" \"npm:dev:server\" \"npm:dev:client\"",
+    "db:migrate:local": "tsx packages/server/src/db/local-db-cli.ts migrate",
+    "db:reset:local": "tsx packages/server/src/db/local-db-cli.ts reset",
+    "dev:wrangler": "npm run dev:wrangler --workspace=@espera/server",
+    "lint": "node scripts/lint.mjs",
+    "build": "npm run build --workspace=@espera/shared && npm run build --workspace=@espera/server && npm run build --workspace=@espera/client && npm run build --workspace=@espera/agentd",
+    "test:production": "node scripts/production-smoke.mjs",
+    "test:live": "node scripts/live-provider-smoke.mjs",
+    "test:e2e": "playwright test",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p tsconfig.pages.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "concurrently": "^9.2.5",
+    "tsx": "^4.23.13",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.12"
+  }
+}

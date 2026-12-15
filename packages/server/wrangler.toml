@@ -1,0 +1,51 @@
+# Espera 2.0 API. Separate Worker, D1 and Vectorize from 1.0 (project-espera-api
+# and project-espera-db stay untouched).
+name = "espera2-api"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "espera2-db"
+database_id = "YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Control plane: agentd's outbound WebSocket, room state machine, SSE.
+[[durable_objects.bindings]]
+name = "AGENT_LINK"
+class_name = "AgentLink"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AgentLink"]
+
+# Memory embeddings and (optional) memory extraction without API keys.
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "espera2-memories"
+
+# agentd bundle + install script, only reachable with the agentd token.
+[assets]
+directory = "./agentd-assets"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ESPERA_ALLOWED_ORIGIN = "https://web.example.invalid"
+ESPERA_FRONTEND_ORIGIN = "https://web.example.invalid"
+ESPERA_PUBLIC_API_ORIGIN = "https://api.example.invalid"
+ESPERA_AUTH_MODE = "required"
+ESPERA_OWNER_GITHUB_ID = "YOUR_GITHUB_ID"
+ESPERA_EMBEDDING_MODEL = "@cf/baai/bge-m3"
+ESPERA_EXTRACTION_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# 2.0 talks to AIs through subscription CLIs; the 1.0 BYOK endpoints stay off.
+ESPERA_ENDPOINT_POLICY = "allowlisted-https"
+ESPERA_ALLOWED_ENDPOINT_HOSTS = ""
+GITHUB_OAUTH_REDIRECT_URI = "https://api.example.invalid/api/auth/github/callback"
+
+# Secrets (wrangler secret put): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
+# ESPERA_MASTER_ENCRYPTION_KEY, ESPERA_AGENTD_TOKEN, ESPERA_MCP_SECRET

@@ -1,0 +1,23 @@
+{
+  "name": "@espera/agentd",
+  "version": "2.0.0-beta.1",
+  "private": true,
+  "type": "module",
+  "description": "Espera 2.0 agent server daemon: runs official AI CLIs (chat mode) and bridges Paseo (work mode).",
+  "engines": { "node": ">=22.16.0" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/agentd.mjs"
+  },
+  "dependencies": {
+    "@espera/shared": "*",
+    "@getpaseo/client": "0.21.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.7.3"
+  }
+}

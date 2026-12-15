@@ -1,0 +1,46 @@
+#!/bin/bash
+# chat-exec <claude|codex|agy> [args...]
+# Runs ONE chat-mode CLI call as the unprivileged espera-chat user (via sudo
+# from agentd) inside a throwaway directory. sudo's env_reset already drops
+# every variable from agentd, so no API key can reach the CLI; the only
+# credential added here is the Claude subscription token from setup-token.
+set -uo pipefail
+CLI_DIR=/usr/local/bin
+cli="${1:-}"
+shift || true
+case "$cli" in
+  claude|codex|agy) ;;
+  *) echo "chat-exec: unsupported cli '$cli'" >&2; exit 64 ;;
+esac
+bin="$CLI_DIR/$cli"
+[ -x "$bin" ] || { echo "chat-exec: $cli is not installed" >&2; exit 127; }
+
+umask 077
+work="$(mktemp -d /tmp/espera-chat.XXXXXXXX)" || exit 70
+cleanup() { cd / ; rm -rf -- "$work"; }
+trap cleanup EXIT
+cd "$work" || exit 70
+
+export NO_COLOR=1 TERM=dumb LANG=C.UTF-8 DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
+if [ -r /etc/espera/claude-token.env ]; then
+  set -a; . /etc/espera/claude-token.env; set +a
+fi
+
+# Forward termination to the CLI and its children, then clean up.
+set -m   # job control: the CLI gets its own process group
+"$bin" "$@" &
+child=$!
+terminate() {
+  trap '' TERM INT HUP
+  local deadline=$((SECONDS + 2))
+  kill -TERM -- "-$child" 2>/dev/null || kill -TERM "$child" 2>/dev/null
+  while (( SECONDS < deadline )); do
+    if ! kill -0 -- "-$child" 2>/dev/null && ! kill -0 "$child" 2>/dev/null; then exit 143; fi
+    sleep 0.1
+  done
+  kill -KILL -- "-$child" 2>/dev/null || kill -KILL "$child" 2>/dev/null
+  exit 143
+}
+trap terminate TERM INT HUP
+wait "$child"
+exit $?

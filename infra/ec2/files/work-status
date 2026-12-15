@@ -1,0 +1,18 @@
+#!/bin/bash
+# work-status <claude|codex|agy|gh>
+# Read-only sign-in probe for the work-mode user (espera, which runs Paseo).
+# agentd calls it via sudo; it runs one fixed status command and nothing else,
+# so agentd can report work-mode sign-in without being able to act as espera.
+set -uo pipefail
+cd /tmp || exit 70
+export NO_COLOR=1 TERM=dumb LANG=C.UTF-8 DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true GH_PROMPT_DISABLED=1
+if [ -r /etc/espera/claude-token.env ]; then
+  set -a; . /etc/espera/claude-token.env; set +a
+fi
+case "${1:-}" in
+  claude) exec timeout 25 /usr/local/bin/claude auth status ;;
+  codex)  exec timeout 25 /usr/local/bin/codex login status ;;
+  agy)    exec timeout 45 /usr/local/bin/agy models ;;
+  gh)     exec timeout 25 /usr/bin/gh auth status --hostname github.com ;;
+  *) echo "work-status: unsupported probe '${1:-}'" >&2; exit 64 ;;
+esac

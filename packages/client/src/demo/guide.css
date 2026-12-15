@@ -1,0 +1,107 @@
+/*
+ * Demo guide + its bar trigger. Imported with ?inline by DemoBar so production builds drop it
+ * together with the demo code. Uses the index.css tokens; light/dark follow [data-theme].
+ */
+
+/* ---------- Bar trigger (icon-only below 640px, labelled above) ---------- */
+.dm-bar-guide {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--accent));
+  transition: background-color 0.15s ease;
+}
+.dm-bar-guide:hover { background: rgb(var(--accent) / 0.1); }
+.dm-bar-guide:active { background: rgb(var(--accent) / 0.16); }
+@media (min-width: 640px) { .dm-bar-guide { padding: 0 10px; } }
+
+/* ---------- Sheet content ---------- */
+.gd-lead { font-size: 14px; line-height: 1.6; color: rgb(var(--fg-2)); }
+
+.gd-steps { position: relative; margin-top: 14px; display: grid; gap: 4px; }
+.gd-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0 14px;
+}
+/* quiet connector between step numbers */
+.gd-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 11.5px;
+  top: 42px;
+  bottom: -6px;
+  width: 1px;
+  background: rgb(var(--accent) / 0.2);
+}
+.gd-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--accent));
+  background: rgb(var(--accent) / 0.12);
+}
+.gd-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gd-head .dm-chip-glyph { height: 18px; flex-shrink: 0; }
+.gd-title { font-size: 15px; font-weight: 650; line-height: 1.45; letter-spacing: -0.01em; color: rgb(var(--fg)); }
+.gd-text { margin-top: 4px; font-size: 13.5px; line-height: 1.65; color: rgb(var(--fg-2)); }
+.gd-text b, .gd-note b { font-weight: 600; color: rgb(var(--fg)); }
+
+.gd-insight {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgb(var(--fg-2));
+  background: rgb(var(--accent) / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.1);
+}
+.gd-insight-tag {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgb(var(--accent));
+}
+
+.gd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; }
+.gd-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgb(var(--accent));
+  text-underline-offset: 3px;
+}
+.gd-link:hover { text-decoration: underline; }
+
+.gd-note {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(var(--line) / 0.7);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgb(var(--fg-3));
+}
+.gd-home { display: inline-block; margin-top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-bar-guide { transition: none; }
+}
