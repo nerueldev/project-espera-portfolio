@@ -20,7 +20,7 @@
     "@types/node": "^22.20.4",
     "@types/sql.js": "^1.4.9",
     "sql.js": "^1.12.0",
-    "typescript": "^5.7.3",
+    "typescript": "^7.0.2",
     "wrangler": "^4.171.0"
   }
 }
