@@ -17,6 +17,9 @@ def public_source(path, content):
     if path.endswith(".png"):
         return content
     text = content.decode("utf-8")
+    if path == "package.json":
+        text = text.replace("github.com/nerueldev/project-espera.git", "github.com/nerueldev/project-espera-portfolio.git")
+        text = text.replace("https://github.com/nerueldev/project-espera#readme", "https://nerueldev.github.io/project-espera-portfolio/")
     if path == "packages/server/wrangler.toml":
         text = re.sub(r'^database_id = ".+"', 'database_id = "YOUR_D1_DATABASE_ID"', text, flags=re.M)
         text = re.sub(r'^ESPERA_OWNER_GITHUB_ID = ".+"', 'ESPERA_OWNER_GITHUB_ID = "YOUR_GITHUB_ID"', text, flags=re.M)

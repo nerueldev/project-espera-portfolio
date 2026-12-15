@@ -1,6 +1,6 @@
 {
   "name": "project-espera",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "description": "Personal multi-agent workspace with persistent memory, delegated tasks and real-time progress.",
   "license": "MIT",
   "repository": {

@@ -2,9 +2,9 @@
 
 **여러 AI에게 일을 나눠 맡기고, 사용자가 작업을 허용하거나 거부하고, 그 결과를 한 대화에서 확인하는 개인용 워크스페이스입니다.**
 
-`v2.0.0-beta.1` · [설계와 기술 문서](docs/README.md) · [포트폴리오 요약](docs/portfolio/overview.md) · [MIT](LICENSE)
+`v2.0.0-beta.2` · [설계와 기술 문서](docs/README.md) · [포트폴리오 요약](docs/portfolio/overview.md) · [MIT](LICENSE)
 
-**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.1/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.1/Project-Espera.html)
+**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.html) · [공개 소스](https://github.com/nerueldev/project-espera-portfolio)
 
 ![세 모델이 일정 앱 기능을 나눠 검토하는 데모](docs/screenshots/beta-1-home.png)
 
@@ -35,7 +35,7 @@ npm run demo
 | 설치 없는 시연 | `npm run build:offline` | `release/Project-Espera.html` |
 | 두 배포본 검증 | `npm run test:exports` | 파일 및 하위 경로에서 승인·복구·초기화 검증 |
 
-**운영 범위** · EC2는 꺼져 있습니다. 실제 CLI 실행에는 별도 운영 구성이 필요합니다. [Beta.1 검증 기록](docs/development/beta-1.md)에 시뮬레이션과 실제 서버 테스트의 범위를 정리했습니다.
+**운영 범위** · EC2는 꺼져 있습니다. 실제 CLI 실행에는 별도 운영 구성이 필요합니다. [Beta.2 검증 기록](docs/development/beta-2.md)에 시뮬레이션과 실제 서버 테스트의 범위를 정리했습니다.
 
 ## 소개
 

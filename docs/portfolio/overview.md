@@ -2,11 +2,11 @@
 
 **Cloudflare에 대화와 기억을 두고, EC2에서 구독형 AI CLI와 실제 작업을 실행하는 개인용 멀티 AI 워크스페이스**
 
-- **현재 버전**: `v2.0.0-beta.1` ([CHANGELOG.md](../../CHANGELOG.md))
+- **현재 버전**: `v2.0.0-beta.2` ([CHANGELOG.md](../../CHANGELOG.md))
 - **인프라 상태**: AWS(EC2) 오프라인 — 현재 검증은 로컬·CI 오프라인 범위 기준
 - **레거시 분리**: BYOK 기반 1.0 코드는 별도 레거시 저장소로 분리됨 ([README.md](../../README.md))
 
-## 1분 시연
+## [브라우저에서 1분 시연](https://nerueldev.github.io/project-espera-portfolio/)
 
 [가이드](walkthrough.md)에서 지휘 데모를 시작한다. 승인 대기 중 새로고침하면 같은 작업이 유지된다. 허용과 거부에 따라 최종 보고가 달라진다. 기억 데모에서 오전 집중 시간을 승인하면 다음 일정의 배치가 바뀐다.
 

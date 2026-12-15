@@ -10,6 +10,7 @@
 | Alpha.4 | [화면 개선과 접근성](development/alpha-4.md) | [화면별 코드 분리](adr/0005-route-loading.md) |
 | Alpha.5 | [오류 복구](development/alpha-5.md) | 저장소 및 경로 검증, 화면 복구 |
 | Beta.1 | [데모 배포본 검증](development/beta-1.md) | [설치 없는 시연](adr/0006-demo-exports.md) · [시연 순서](portfolio/walkthrough.md) |
+| Beta.2 | [공개와 검증](development/beta-2.md) | 위임 속성 해석과 Linux 실행 권한 |
 
 - 검증할 때는 [테스트 절차](testing/README.md), [문제 해결 기록](troubleshooting/README.md), [번들 측정값](benchmarks/README.md)을 참고한다.
 - [AI 협업 기록](ai-development/workflow.md)에서 역할과 검토 과정을 확인할 수 있다.
