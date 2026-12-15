@@ -1,1 +1,0 @@
-import{d as r,s as t}from"./engine-APFQqFCT.js";import"./index-CppOER6Z.js";function u(e,s,o){return r(e,s,o)??t(e,s,o)??Response.json({error:"demo_unsupported",message:"데모에서는 이 기능을 사용할 수 없습니다."},{status:404})}export{u as handle};
