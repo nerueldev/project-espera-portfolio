@@ -4,7 +4,7 @@
 
 `v2.0.0-beta.2` · [설계와 기술 문서](docs/README.md) · [포트폴리오 요약](docs/portfolio/overview.md) · [MIT](LICENSE)
 
-**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.html) · [공개 소스](https://github.com/nerueldev/project-espera-portfolio)
+**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.html)
 
 ![세 모델이 일정 앱 기능을 나눠 검토하는 데모](docs/screenshots/beta-1-home.png)
 
@@ -147,7 +147,6 @@ npm run test:exports
 ## 관련 문서 및 링크
 
 - [Alpha 검토 기록](./docs/ALPHA.md) — 검증 범위, 미해결 문제, 다음 단계
-
 - [ARCHITECTURE-2.0.md](./ARCHITECTURE-2.0.md) — Espera 2.0 아키텍처, 지휘 모드, EC2 계정 분리 및 배포 요약
 - [DEPLOYMENT.md](./DEPLOYMENT.md) — 이전 1.0 배포 기록
 - [CHANGELOG.md](./CHANGELOG.md) — 변경 내역
@@ -158,4 +157,4 @@ npm run test:exports
 
 ## Espera 1.0 레거시
 
-BYOK(Bring Your Own Key) 기반 개인용 AI 워크스페이스였던 **Project Espera 1.0** 코드는 별도 레거시 저장소로 분리되었습니다.
+BYOK(Bring Your Own Key) 기반 개인용 AI 워크스페이스였던 **Project Espera 1.0** 코드는 별도 레거시 저장소로 분리해 비공개로 보관하고 있습니다. 1.0의 기능(BYOK 멀티 프로바이더, 승인형 Memory, GitHub OAuth)은 [1.0 라이브 데모](https://project-espera-web.pages.dev)와 [DEPLOYMENT.md](./DEPLOYMENT.md)에서 확인할 수 있습니다.
