@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: github/codeql-action/init@776237d428f23fefc3d9e0fe1962921cbcd53e17 # v4
+      - uses: github/codeql-action/init@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
         with:
           languages: javascript-typescript
       - uses: github/codeql-action/autobuild@776237d428f23fefc3d9e0fe1962921cbcd53e17 # v4
