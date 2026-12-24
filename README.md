@@ -18,7 +18,7 @@
 - **범위와 검증 기준 결정**: 단계별 개발 범위와 AI별 역할을 정하고, Alpha.1부터는 AWS를 켜지 않고 검증하기로 했습니다.
 
 ```mermaid
-flowchart LR
+flowchart TD
   Owner["소유자"] -->|"서버 접속"| Login["espera-login"]
   Login -->|"CLI별 공식 OAuth"| Chat["대화용 계정"]
   Login -->|"CLI별 공식 OAuth"| Work["작업용 계정"]
