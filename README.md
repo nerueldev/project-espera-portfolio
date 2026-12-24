@@ -8,6 +8,26 @@
 
 ![세 모델이 일정 앱 기능을 나눠 검토하는 데모](docs/screenshots/beta-1-home.png)
 
+## 내가 한 일
+
+개인 프로젝트이며, 구현에는 여러 AI 도구를 역할별로 나눠 썼습니다. 제가 맡은 일은 다음과 같습니다.
+
+- **기술 스택 선정**: 웹은 React와 TypeScript, 서버는 Cloudflare Workers·D1·Vectorize, AI 실행 환경은 AWS EC2로 골랐습니다.
+- **AWS 시스템 구축**: AI CLI를 실행할 EC2 환경을 구축했습니다. 시드니 리전을 쓰고, 외부에서 들어오는 포트를 열지 않으며, 예산을 넘으면 서버가 자동으로 멈추는 구성입니다. ([provision.sh](infra/aws/provision.sh))
+- **AI OAuth 로그인 구조 설계**: Claude Code, Codex, Antigravity를 각 서비스의 공식 로그인으로 서버에 연결하는 흐름을 설계했습니다.
+- **범위와 검증 기준 결정**: 단계별 개발 범위와 AI별 역할을 정하고, Alpha.1부터는 AWS를 켜지 않고 검증하기로 했습니다.
+
+```mermaid
+flowchart TD
+  Owner["소유자"] -->|"서버 접속"| Login["espera-login"]
+  Login -->|"CLI별 공식 OAuth"| Chat["대화용 계정"]
+  Login -->|"CLI별 공식 OAuth"| Work["작업용 계정"]
+  Chat --> Status["웹 설정 화면<br/>(로그인 상태 확인)"]
+  Work --> Status
+```
+
+코드와 테스트, 문서 작성은 주로 AI 도구가 맡았습니다. AWS 설치 스크립트와 로그인 코드도 AI가 작성했습니다. 누가 무엇을 했는지는 [AI 협업 기록](docs/ai-development/workflow.md)에 나눠 적었습니다.
+
 ## 브라우저 데모
 
 **시연 파일이 있으면** `Project-Espera.html`을 Chromium 기반 브라우저에서 열고 상단의 **체험 가이드**를 누르세요. 인터넷이나 로그인이 필요 없습니다. [1분 시연 순서](docs/portfolio/walkthrough.md)에서 화면별로 무엇을 확인할지 볼 수 있습니다.
