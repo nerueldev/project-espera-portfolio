@@ -20,6 +20,10 @@ export class ProviderRegistry {
     this.providers.set(provider.id, provider);
   }
 
+  has(providerId: unknown): providerId is string {
+    return typeof providerId === 'string' && this.providers.has(providerId);
+  }
+
   get(providerId: string): LLMProvider {
     const provider = this.providers.get(providerId);
     if (!provider) {

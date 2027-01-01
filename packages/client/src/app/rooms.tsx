@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Swords, Users, User, Workflow, type LucideIcon } from 'lucide-react';
 import type { RoomMode } from '@espera/shared';
 import { agentsApi, errorText, type Room } from '../services/agents.js';
+import { parseServerTime } from '../services/time.js';
 
 export const MODE_META: Record<RoomMode, { label: string; icon: LucideIcon; desc: string }> = {
   direct: { label: '1:1', icon: User, desc: 'AI 하나와 개인 대화. 여기서 생긴 기억은 그 AI 전용입니다.' },
@@ -47,7 +48,7 @@ export function useRooms(): RoomsValue {
 
 /** "오늘 14:02", "어제", "3일 전", "11월 2일" */
 export function roomTime(value: string): string {
-  const time = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+  const time = parseServerTime(value);
   const now = new Date();
   const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(time.toDateString()).getTime()) / 86_400_000);
   if (days <= 0) return time.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });

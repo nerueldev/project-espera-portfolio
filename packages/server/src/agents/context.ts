@@ -49,7 +49,7 @@ export function composeAgentTurn(input: AgentTurnInput): AgentTurnContext {
   let used = 0;
   for (const { memory } of ranked) {
     const line = memoryLine(memory);
-    if (used + line.length > budget) break;
+    if (used + line.length > budget) continue;
     selected.push(memory);
     used += line.length;
   }

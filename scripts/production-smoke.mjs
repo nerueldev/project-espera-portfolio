@@ -1,4 +1,6 @@
 const api = process.env.ESPERA_API_URL;
+// The site that ESPERA_ALLOWED_ORIGIN names on the Worker under test.
+const webOrigin = process.env.ESPERA_WEB_ORIGIN || 'https://web.example.invalid';
 const sessionCookie = process.env.ESPERA_SESSION_COOKIE;
 if (!api) {
   console.error('ESPERA_API_URL is required');
@@ -17,12 +19,13 @@ async function request(path, init = {}) {
 
 let projectId;
 let connectionId;
+let conversationId;
 try {
   const health = await request('/api/health');
   if (health.body.status !== 'ok') throw new Error('health endpoint did not report ok');
 
-  const cors = await fetch(`${api}/api/health`, { headers: { Origin: 'https://web.example.invalid' } });
-  if (cors.headers.get('access-control-allow-origin') !== 'https://web.example.invalid') throw new Error('production CORS origin mismatch');
+  const cors = await fetch(`${api}/api/health`, { headers: { Origin: webOrigin } });
+  if (cors.headers.get('access-control-allow-origin') !== webOrigin) throw new Error('production CORS origin mismatch');
 
   if (!sessionCookie) {
     const protectedResponse = await fetch(`${api}/api/projects`);
@@ -40,11 +43,13 @@ try {
   if (JSON.stringify(listed.body).includes('must-not-persist')) throw new Error('credential appeared in metadata response');
 
   const chat = await request('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'What is this project?', providerId: 'mock', modelId: 'mock-model-a', projectId, stream: false }) });
-  const inspector = await request(`/api/inspector/${chat.body.conversationId}`);
+  conversationId = chat.body.conversationId;
+  const inspector = await request(`/api/inspector/${conversationId}`);
   if (!inspector.body.contextRun.assembledPrompt.includes('automated production smoke scope')) throw new Error('project context was not included');
   console.log(JSON.stringify({ health: health.response.status, cors: cors.status, projectContext: true, credentialRedacted: true }));
 } finally {
   const headers = sessionCookie ? { cookie: sessionCookie } : {};
+  if (conversationId) await fetch(`${api}/api/conversations/${conversationId}`, { method: 'DELETE', headers });
   if (connectionId) await fetch(`${api}/api/providers/connections/${connectionId}`, { method: 'DELETE', headers });
   if (projectId) await fetch(`${api}/api/projects/${projectId}`, { method: 'DELETE', headers });
 }

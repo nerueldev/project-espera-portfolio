@@ -114,7 +114,6 @@ RULES:
         { role: 'system', content: systemPrompt },
         { role: 'user', content: promptText },
       ],
-      temperature: 0.1,
       credential,
     });
 

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Archive, Check, FileText, MoreHorizontal, Pencil, Plus, Search, X } from 'lucide-react';
 import type { Memory, MemoryEvidence, MemoryRevision, MemoryStatus, MemoryType, Project } from '@espera/shared';
 import { api } from '../../services/api.js';
 import { agentsApi } from '../../services/agents.js';
+import { parseServerTime } from '../../services/time.js';
 import { useLanguage, type TranslationKey, describeError } from '../../i18n.js';
 import { ConfirmDialog } from '../Common/ConfirmDialog.js';
 import { Menu } from '../Common/Menu.js';
@@ -50,7 +51,10 @@ export function MemoryManager({ onMemoryChanged, projects = [] }: Props) {
     return () => window.clearTimeout(timer);
   }, [tab, search, filterType, projectFilter, sort]);
 
+  // A slow answer for the previous tab or search must not replace the current list.
+  const loadSeq = useRef(0);
   async function load(reset = true) {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -64,12 +68,13 @@ export function MemoryManager({ onMemoryChanged, projects = [] }: Props) {
         offset: reset ? 0 : memories.length,
         limit: 30,
       });
+      if (seq !== loadSeq.current) return;
       setMemories((current) => (reset ? page.memories : [...current, ...page.memories]));
       setHasMore(page.hasMore);
     } catch (error) {
-      setErrorMessage(describeError(t, error, t('memory.loadFailed')));
+      if (seq === loadSeq.current) setErrorMessage(describeError(t, error, t('memory.loadFailed')));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }
 
@@ -170,13 +175,15 @@ export function MemoryManager({ onMemoryChanged, projects = [] }: Props) {
       setCreateOpen(false);
       setNewText('');
       setNewPredicate('');
-      setTab('active');
+      // Switching tabs reloads the list; staying on this one does not.
+      if (tab === 'active') await load();
+      else setTab('active');
       onMemoryChanged();
     }, t('memory.added'));
   }
 
   const projectName = (id: string | null) => (id ? projects.find((project) => project.id === id)?.name || t('memory.deletedProject') : t('memory.global'));
-  const formatDate = (value: string) => new Date(value).toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const formatDate = (value: string) => parseServerTime(value).toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   const busy = Boolean(busyId);
 
   const tabs: { id: Tab; label: string }[] = [

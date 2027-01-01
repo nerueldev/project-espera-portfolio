@@ -37,7 +37,7 @@ export function createProjectRoutes(db: D1Database) {
     const name = String(body.name || '').trim();
     const description = String(body.description || '').trim();
     const status = body.status as Project['status'];
-    if (!name || !['active', 'archived', 'completed'].includes(status) || description.length > 2000) return c.json({ error: 'Invalid project update' }, 400);
+    if (!name || name.length > 100 || !['active', 'archived', 'completed'].includes(status) || description.length > 2000) return c.json({ error: 'Invalid project update' }, 400);
     await users.ensureUser(userId, 'Espera User');
     const project = await projects.update(c.req.param('id'), userId, { name, description, status });
     return project ? c.json({ project }) : c.json({ error: 'Project not found' }, 404);

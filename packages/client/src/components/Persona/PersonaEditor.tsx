@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pencil, RotateCcw } from 'lucide-react';
 import type { Persona, PersonaRevision } from '@espera/shared';
 import { api } from '../../services/api.js';
+import { parseServerTime } from '../../services/time.js';
 import { useLanguage, type TranslateFn, describeError } from '../../i18n.js';
 import { ConfirmDialog } from '../Common/ConfirmDialog.js';
 import { Modal } from '../Common/Modal.js';
@@ -86,7 +87,7 @@ export function PersonaEditor() {
   const setField = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((current) => ({ ...current, [field]: event.target.value }));
 
-  const formatDate = (value: string) => new Date(value).toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const formatDate = (value: string) => parseServerTime(value).toLocaleDateString(language === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
   if (!persona) {
     return (
