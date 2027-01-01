@@ -72,7 +72,13 @@ export function parseDelegations(text: string, opts: { conductor: AgentKey; part
   const byAgent = new Map<AgentKey, Delegation>();
   const dropped: string[] = [];
   for (const match of text.matchAll(/<delegate\b([^>]*)>([\s\S]*?)<\/delegate>/gi)) {
-    const attrs = Object.fromEntries([...match[1].matchAll(/([a-z]+)\s*=\s*"([^"]*)"/gi)].map((m) => [m[1].toLowerCase(), m[2].trim()]));
+    // Start at a token boundary and consume complete quoted values, even for
+    // unknown attributes. Only the three supported names influence delegation.
+    const attrs: { to?: string; kind?: string; repo?: string } = {};
+    for (const [, key, value] of match[1].matchAll(/(?:^|\s)([a-z][\w:-]{0,63})\s*=\s*"([^"]*)"/gi)) {
+      const name = key.toLowerCase();
+      if (name === 'to' || name === 'kind' || name === 'repo') attrs[name] = value.trim();
+    }
     const agent = ALIASES[(attrs.to ?? '').toLowerCase()];
     const task = match[2].trim().slice(0, MAX_TASK_CHARS);
     if (!agent || !AGENT_KEYS.includes(agent)) { dropped.push(`알 수 없는 대상 "${attrs.to ?? ''}"`); continue; }

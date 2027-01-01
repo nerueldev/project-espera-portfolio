@@ -4,6 +4,18 @@ import { parseDelegations, orchestrationSection, lastAssistantText, workCwd } fr
 const base = { conductor: 'claude' as const, participants: ['claude', 'gpt', 'gemini'] as Array<'claude' | 'gpt' | 'gemini'>, allowWork: true };
 
 describe('orchestrate delegation parsing', () => {
+  it('accepts mixed case and whitespace, ignoring unrelated metadata', () => {
+    const input = '<delegate TO = " GPT "\n KIND="work" repo = "espera" data-to="gemini">review</delegate>';
+    expect(parseDelegations(input, base)).toEqual({
+      delegations: [{ agent: 'gpt', kind: 'work', repo: 'espera', task: 'review' }],
+      dropped: [],
+    });
+  });
+  it('requires the actual recipient attribute', () => {
+    const result = parseDelegations('<delegate data-to="gpt">review</delegate>', base);
+    expect(result.delegations).toEqual([]);
+    expect(result.dropped).toHaveLength(1);
+  });
   it('reads chat and work delegations', () => {
     const { delegations, dropped } = parseDelegations('계획입니다.\n<delegate to="gpt">요약해 줘</delegate>\n<delegate to="제미나이" kind="work" repo="espera">테스트 고쳐 줘</delegate>', base);
     expect(dropped).toEqual([]);

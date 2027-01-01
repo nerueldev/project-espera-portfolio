@@ -14,6 +14,7 @@ import {
   WorkSendSchema,
   parseMentions,
   type AgentKey,
+  type Memory,
   type RoomSettings,
   type RoomTurnInput,
 } from '@espera/shared';
@@ -22,6 +23,7 @@ import { requestUserId, type AuthMode } from '../auth/service.js';
 import { UserRepository } from '../db/repositories/user.repo.js';
 import { AgentProfileRepository, AgentRunRepository, SettingsRepository } from '../agents/profiles.js';
 import { RoomRepository, normalizeSettings } from '../agents/rooms.js';
+import { indexMemories, type AiEnv } from '../agents/ai.js';
 import type { TurnPlan } from '../agents/link-do.js';
 
 /** The subset of the Durable Object namespace binding these routes use. */
@@ -30,7 +32,7 @@ export interface AgentLinkNamespace {
   get(id: unknown): { fetch(input: Request | string, init?: RequestInit): Promise<Response> };
 }
 
-export interface AgentRoutesEnv {
+export interface AgentRoutesEnv extends AiEnv {
   AGENT_LINK?: AgentLinkNamespace;
   /** `user_github_<id>`: only this account may drive the agent server. */
   ownerUserId?: string;
@@ -127,7 +129,7 @@ export function createAgentRoutes(db: D1Database, env: AgentRoutesEnv) {
     const user = await db.prepare('SELECT email FROM users WHERE id = ?').bind(requestUserId(c)).first<{ email: string | null }>();
     const email = user?.email ?? 'you@example.com';
     const region = 'ap-southeast-2';
-    const command = `curl -fsSL -H "Authorization: Bearer ${token}" ${origin}/agentd/provision.sh | ESPERA_REGION=${region} ESPERA_AGENTD_TOKEN=${token} ESPERA_API_ORIGIN=${origin} ESPERA_ALERT_EMAIL=${email} bash`;
+    const command = `curl -fsSL -H "Authorization: Bearer ${token}" ${origin}/agentd/provision.sh | ESPERA_REGION=${region} ESPERA_AGENTD_TOKEN=${token} ESPERA_API_ORIGIN=${origin} ESPERA_ALERT_EMAIL=${shellQuote(email)} bash`;
     return c.json({ command, region, apiOrigin: origin });
   });
 
@@ -170,6 +172,8 @@ export function createRoomRoutes(db: D1Database, env: AgentRoutesEnv) {
   const profiles = new AgentProfileRepository(db);
   const settings = new SettingsRepository(db);
   const users = new UserRepository(db);
+  const ownsProject = async (projectId: string, userId: string) =>
+    Boolean(await db.prepare(`SELECT id FROM projects WHERE id = ? AND user_id = ?`).bind(projectId, userId).first());
   router.use('*', ownerGuard(env));
 
   router.get('/', async (c) => {
@@ -185,6 +189,7 @@ export function createRoomRoutes(db: D1Database, env: AgentRoutesEnv) {
     const userId = requestUserId(c);
     await users.ensureUser(userId, 'Espera User');
     await profiles.ensureDefaults(userId);
+    if (parsed.data.projectId && !(await ownsProject(parsed.data.projectId, userId))) return c.json({ error: 'project_not_found' }, 404);
     return c.json({ room: await rooms.create(userId, parsed.data) }, 201);
   });
 
@@ -193,7 +198,7 @@ export function createRoomRoutes(db: D1Database, env: AgentRoutesEnv) {
     const room = await rooms.get(c.req.param('id'), userId);
     if (!room) return c.json({ error: 'room_not_found' }, 404);
     const [messages, state] = await Promise.all([
-      rooms.messages(room.id, Math.min(Number(c.req.query('limit')) || 200, 500)),
+      rooms.messages(room.id, pageLimit(c.req.query('limit'), 200, 500)),
       doJson(env, `/rooms/${encodeURIComponent(room.id)}/state`).catch(() => ({ status: 503, body: null })),
     ]);
     return c.json({ room, messages, state: state.status === 200 ? state.body : null });
@@ -219,8 +224,7 @@ export function createRoomRoutes(db: D1Database, env: AgentRoutesEnv) {
     if (body.projectId !== undefined) {
       if (body.projectId !== null && typeof body.projectId !== 'string') return c.json({ error: 'Validation failed' }, 400);
       if (typeof body.projectId === 'string') {
-        const owned = await db.prepare(`SELECT id FROM projects WHERE id = ? AND user_id = ?`).bind(body.projectId, userId).first();
-        if (!owned) return c.json({ error: 'project_not_found' }, 404);
+        if (!(await ownsProject(body.projectId, userId))) return c.json({ error: 'project_not_found' }, 404);
       }
       await rooms.setProject(room.id, userId, body.projectId as string | null);
     }
@@ -362,7 +366,7 @@ export function createWorkRoutes(db: D1Database, env: AgentRoutesEnv) {
     return c.json({ agentId: res.body.agentId }, 201);
   });
 
-  router.get('/:id', async (c) => send(c, await linkRpc(env, 'work.get', { agentId: c.req.param('id'), limit: Number(c.req.query('limit')) || 120 })));
+  router.get('/:id', async (c) => send(c, await linkRpc(env, 'work.get', { agentId: c.req.param('id'), limit: pageLimit(c.req.query('limit'), 120, 500) })));
 
   router.post('/:id/send', async (c) => {
     const parsed = WorkSendSchema.safeParse(await c.req.json().catch(() => null));
@@ -439,6 +443,7 @@ export function createBackupRoutes(db: D1Database, env: AgentRoutesEnv) {
     await profiles.ensureDefaults(userId);
     let agents = 0;
     let memories = 0;
+    const restored: Array<Pick<Memory, 'id' | 'canonicalText' | 'scope' | 'userId'>> = [];
     for (const agent of Array.isArray(body.agents) ? body.agents : []) {
       const key = AgentKeySchema.safeParse(agent?.agentKey);
       const patch = AgentProfileUpdateSchema.safeParse({
@@ -455,15 +460,35 @@ export function createBackupRoutes(db: D1Database, env: AgentRoutesEnv) {
       const res = await db.prepare(`INSERT OR IGNORE INTO memories (id, user_id, project_id, type, subject, predicate, value_json, canonical_text, confidence, importance, sensitivity, status, source_kind, scope, created_at, updated_at)
         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))`)
         .bind(m.id, userId, m.type, String(m.subject ?? 'user'), String(m.predicate ?? 'note'), String(m.value_json ?? m.canonical_text), m.canonical_text,
-          Number(m.confidence ?? 1), Math.min(5, Math.max(1, Math.round(Number(m.importance) || 3))), pick(m.sensitivity, ['low', 'medium', 'high'], 'medium'),
+          restoredConfidence(m.confidence), Math.min(5, Math.max(1, Math.round(Number(m.importance) || 3))), pick(m.sensitivity, ['low', 'medium', 'high'], 'medium'),
           pick(m.status, MEMORY_STATUSES, 'pending'), pick(m.source_kind, MEMORY_SOURCES, 'imported'),
           scope, m.created_at ?? null).run();
-      if ((res as any)?.meta?.changes) memories++;
+      if ((res as any)?.meta?.changes) {
+        memories++;
+        if (m.status === 'active') restored.push({ id: m.id, canonicalText: m.canonical_text, scope, userId });
+      }
     }
+    // Without this, restored memories never match by meaning, only by keyword.
+    await indexMemories(env, restored);
     return c.json({ ok: true, agents, memories });
   });
 
   return router;
+}
+
+/** `?limit=`: SQLite reads a negative LIMIT as "no limit", so clamp both ends. */
+function pageLimit(value: string | undefined, fallback: number, max: number): number {
+  const limit = Math.trunc(Number(value));
+  return limit >= 1 ? Math.min(limit, max) : fallback;
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+function restoredConfidence(value: unknown): number {
+  const confidence = Number(value ?? 1);
+  return Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 1;
 }
 
 function safeParse(json: string): AgentKey[] {

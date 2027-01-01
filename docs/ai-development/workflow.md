@@ -1,20 +1,37 @@
 # 멀티 AI 개발 워크플로우 기록
 
-Espera 2.0의 Alpha.1(`ec7d6d3`)과 Alpha.2(`e3f29c1`) 개발·검증 과정에서 적용한 역할 분담형 AI 협업 워크플로우를 정리한다.
+Espera 2.0의 Alpha.1(`ec7d6d3`)과 Alpha.2(`e3f29c1`) 개발·검증 과정에서 적용한 역할 분담형 AI 협업 워크플로우를 정리한다. 그 전에 진행한 AWS 구축과 로그인 구조 설계는 1절에 따로 적는다.
 
 ## 1. 운영 전제 및 책임 경계
 
+- **사용자(개발자)가 직접 맡은 일**:
+  - 기술 스택 선정: React·TypeScript, Cloudflare Workers·D1·Vectorize, AWS EC2
+  - AWS 시스템 구축: AI CLI를 실행할 EC2 환경 ([provision.sh](../../infra/aws/provision.sh))
+  - AI OAuth 로그인 구조 구상과 설계: Claude Code, Codex, Antigravity를 공식 로그인으로 서버에 연결하는 흐름. 이 설계를 옮긴 코드와 문서는 AI가 작성했다.
 - **사용자(개발자)가 명시적으로 결정한 항목**:
   - 각 단계의 개발·검증 범위(Scope) 선정
   - 역할별 AI 모델 구성 선택
-  - AWS 인프라를 기동하지 않는 오프라인 검증 전제 채택
+  - AWS 인프라를 기동하지 않는 오프라인 검증 전제 채택 (Alpha.1부터)
+- **AWS 작업의 시기와 분담**: AWS 구축은 Alpha.1 이전 단계의 작업이다(관련 커밋 기준 2026년 12월 8일). 실행 코드는 사용자가 PowerShell용 코드를 주고 리눅스용으로 바꿔 달라고 AI에 맡겼다. AWS 설치 스크립트와 EC2 구성 스크립트의 첫 버전은 Claude가 작성했다. Alpha.1부터는 EC2를 끈 채 개발·검증했으므로, 아래의 "AWS 오프라인"과 "실연동 미검증"은 이 단계를 가리킨다.
 - 이 문서에는 위에서 확인된 범위 외의 수동 구현·세부 설계 결정을 임의로 추정해 기록하지 않으며, 계정 식별자나 구독 정보는 포함하지 않는다.
+
+### AI OAuth 로그인 흐름
+
+소유자가 서버에 접속해 `espera-login`을 실행하면 CLI별 공식 로그인 절차가 시작된다. 구현은 [bootstrap.sh](../../infra/ec2/bootstrap.sh)에 있다.
+
+| CLI | 로그인 방식 | 적용 계정 |
+| --- | --- | --- |
+| Claude Code | `claude setup-token`으로 받은 구독 토큰을 서버에 저장 | 대화용과 작업용이 함께 사용 |
+| Codex | `codex login --device-auth` 기기 인증 | 대화용과 작업용이 각각 로그인 |
+| Antigravity | Google OAuth 주소를 브라우저에서 열고 인증 코드를 입력 | 대화용과 작업용이 각각 로그인 |
+
+웹 설정 화면은 대화 로그인과 작업 로그인의 상태를 따로 보여 준다. 웹 소유자 로그인에 쓰는 GitHub OAuth는 이 흐름과 별개다.
 
 ## 2. 역할 분담
 
 | 주체 / 모델 | 담당 역할 | 주요 산출 영역 |
 | --- | --- | --- |
-| **사용자** | 범위·모델 선택, AWS 오프라인 전제 결정 | 마일스톤 목표 및 제약 조건 |
+| **사용자** | 기술 스택 선정, AWS 시스템 구축, AI OAuth 로그인 구조 설계, 범위·모델 선택, AWS 오프라인 전제 결정 | EC2 실행 환경, 로그인 구조, 마일스톤 목표 및 제약 조건 |
 | **Codex** | 기획(Planning), 통합 테스트, 검증(Validation) | 작업 계획, 회귀·통합 테스트([agent-link.test.ts](../../packages/server/src/tests/agent-link.test.ts), [paseo-delegation.test.ts](../../packages/agentd/test/paseo-delegation.test.ts), [recovery.spec.ts](../../e2e/recovery.spec.ts)), CI 검증 |
 | **OpenCode Astra** | 시스템(System) 구현 | `AgentLink` Durable Object([link-do.ts](../../packages/server/src/agents/link-do.ts)), 지휘·위임 상태([orchestrate.ts](../../packages/server/src/agents/orchestrate.ts)), `agentd` 및 Paseo 브리지([agentd.ts](../../packages/agentd/src/agentd.ts), [paseo.ts](../../packages/agentd/src/paseo.ts)), 로컬 DB 처리([test-db.ts](../../packages/server/src/test-utils/test-db.ts)) |
 | **Claude Pro** | UI 구현 | 대화·새 방·작업·설정 화면([RoomScreen.tsx](../../packages/client/src/screens/RoomScreen.tsx), [NewRoomScreen.tsx](../../packages/client/src/screens/NewRoomScreen.tsx), [WorkView.tsx](../../packages/client/src/components/Work/WorkView.tsx), [SettingsScreen.tsx](../../packages/client/src/screens/SettingsScreen.tsx)) |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-beta.2 - 2026-12-15
+
+- 위임 태그에서 지원되는 속성만 구분해 읽고 잘못된 대상 지정을 거부합니다.
+- Linux 테스트용 CLI와 EC2 실행 파일의 권한을 보존했습니다.
+- [공개 데모](https://nerueldev.github.io/project-espera-portfolio/)와 [배포 검증 기록](docs/development/beta-2.md)을 연결했습니다.
+
+
 ## 2.0.0-beta.1 - 2026-12-15
 
 - 화면에서 세 시나리오를 바로 시작할 수 있는 체험 가이드를 추가했습니다.

@@ -41,7 +41,8 @@ export class ContextEngine {
     for (const item of ranked) {
       const memoryText = `- [${item.memory.type.toUpperCase()}] ${item.memory.canonicalText} (중요도: ${item.memory.importance})`;
       if (usedChars + memoryText.length > budget) {
-        break;
+        // One long memory must not hide the shorter ones ranked after it.
+        continue;
       }
       selectedMemories.push(item.memory);
       selectionReasons[item.memory.id] = item.reason;
@@ -109,6 +110,9 @@ export class ContextEngine {
       used += size;
       splitAt = index;
     }
+    // Providers require the first turn to come from the user, so a reply whose
+    // question no longer fits belongs to the summary.
+    while (splitAt < messages.length && messages[splitAt].role !== 'user') splitAt++;
     const older = messages.slice(0, splitAt);
     const recent = messages.slice(splitAt);
     if (!older.length) return { recent: messages, summary: null };

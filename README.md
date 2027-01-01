@@ -2,11 +2,31 @@
 
 **여러 AI에게 일을 나눠 맡기고, 사용자가 작업을 허용하거나 거부하고, 그 결과를 한 대화에서 확인하는 개인용 워크스페이스입니다.**
 
-`v2.0.0-beta.1` · [설계와 기술 문서](docs/README.md) · [포트폴리오 요약](docs/portfolio/overview.md) · [MIT](LICENSE)
+`v2.0.0-beta.2` · [설계와 기술 문서](docs/README.md) · [포트폴리오 요약](docs/portfolio/overview.md) · [MIT](LICENSE)
 
-**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.1/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.1/Project-Espera.html)
+**[브라우저에서 체험하기](https://nerueldev.github.io/project-espera-portfolio/)** · [50초 시연 영상](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.mp4) · [오프라인 HTML 다운로드](https://github.com/nerueldev/project-espera-portfolio/releases/download/v2.0.0-beta.2/Project-Espera.html)
 
 ![세 모델이 일정 앱 기능을 나눠 검토하는 데모](docs/screenshots/beta-1-home.png)
+
+## 내가 한 일
+
+개인 프로젝트이며, 구현에는 여러 AI 도구를 역할별로 나눠 썼습니다. 제가 맡은 일은 다음과 같습니다.
+
+- **기술 스택 선정**: 웹은 React와 TypeScript, 서버는 Cloudflare Workers·D1·Vectorize, AI 실행 환경은 AWS EC2로 골랐습니다.
+- **AWS 시스템 구축**: AI CLI를 실행할 EC2 환경을 구축했습니다. 시드니 리전을 쓰고, 외부에서 들어오는 포트를 열지 않으며, 예산을 넘으면 서버가 자동으로 멈추는 구성입니다. ([provision.sh](infra/aws/provision.sh))
+- **AI OAuth 로그인 구조 설계**: Claude Code, Codex, Antigravity를 각 서비스의 공식 로그인으로 서버에 연결하는 흐름을 설계했습니다.
+- **범위와 검증 기준 결정**: 단계별 개발 범위와 AI별 역할을 정하고, Alpha.1부터는 AWS를 켜지 않고 검증하기로 했습니다.
+
+```mermaid
+flowchart TD
+  Owner["소유자"] -->|"서버 접속"| Login["espera-login"]
+  Login -->|"CLI별 공식 OAuth"| Chat["대화용 계정"]
+  Login -->|"CLI별 공식 OAuth"| Work["작업용 계정"]
+  Chat --> Status["웹 설정 화면<br/>(로그인 상태 확인)"]
+  Work --> Status
+```
+
+코드와 테스트, 문서 작성은 주로 AI 도구가 맡았습니다. AWS 설치 스크립트와 로그인 코드도 AI가 작성했습니다. 누가 무엇을 했는지는 [AI 협업 기록](docs/ai-development/workflow.md)에 나눠 적었습니다.
 
 ## 브라우저 데모
 
@@ -35,7 +55,7 @@ npm run demo
 | 설치 없는 시연 | `npm run build:offline` | `release/Project-Espera.html` |
 | 두 배포본 검증 | `npm run test:exports` | 파일 및 하위 경로에서 승인·복구·초기화 검증 |
 
-**운영 범위** · EC2는 꺼져 있습니다. 실제 CLI 실행에는 별도 운영 구성이 필요합니다. [Beta.1 검증 기록](docs/development/beta-1.md)에 시뮬레이션과 실제 서버 테스트의 범위를 정리했습니다.
+**운영 범위** · EC2는 꺼져 있습니다. 실제 CLI 실행에는 별도 운영 구성이 필요합니다. [Beta.2 검증 기록](docs/development/beta-2.md)에 시뮬레이션과 실제 서버 테스트의 범위를 정리했습니다.
 
 ## 소개
 
@@ -147,7 +167,6 @@ npm run test:exports
 ## 관련 문서 및 링크
 
 - [Alpha 검토 기록](./docs/ALPHA.md) — 검증 범위, 미해결 문제, 다음 단계
-
 - [ARCHITECTURE-2.0.md](./ARCHITECTURE-2.0.md) — Espera 2.0 아키텍처, 지휘 모드, EC2 계정 분리 및 배포 요약
 - [DEPLOYMENT.md](./DEPLOYMENT.md) — 이전 1.0 배포 기록
 - [CHANGELOG.md](./CHANGELOG.md) — 변경 내역
@@ -158,4 +177,4 @@ npm run test:exports
 
 ## Espera 1.0 레거시
 
-BYOK(Bring Your Own Key) 기반 개인용 AI 워크스페이스였던 **Project Espera 1.0** 코드는 별도 레거시 저장소로 분리되었습니다.
+BYOK(Bring Your Own Key) 기반 개인용 AI 워크스페이스였던 **Project Espera 1.0** 코드는 별도 레거시 저장소로 분리해 비공개로 보관하고 있습니다. 1.0의 기능(BYOK 멀티 프로바이더, 승인형 Memory, GitHub OAuth)은 [1.0 라이브 데모](https://project-espera-web.pages.dev)와 [DEPLOYMENT.md](./DEPLOYMENT.md)에서 확인할 수 있습니다.

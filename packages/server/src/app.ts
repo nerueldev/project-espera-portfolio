@@ -103,6 +103,20 @@ export function createApp(db: D1Database, registry?: ProviderRegistry, options?:
     return next();
   });
 
+  // Every JSON body this API takes is an object. Rejecting the rest here keeps
+  // broken JSON, `null` and arrays from surfacing as a 500 in a route.
+  app.use('/api/*', async (c, next) => {
+    if (['POST', 'PUT', 'PATCH'].includes(c.req.method)) {
+      const text = await c.req.raw.clone().text();
+      if (text.trim()) {
+        let body: unknown;
+        try { body = JSON.parse(text); } catch { body = undefined; }
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ error: 'invalid_json_body' }, 400);
+      }
+    }
+    return next();
+  });
+
   app.get('/api/health', (c) => {
     return c.json({
       status: 'ok',
