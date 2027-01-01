@@ -37,6 +37,7 @@ async function setup() {
   const pending: Promise<unknown>[] = [];
   const runs: string[] = [];
   const methods: string[] = [];
+  const canceled: string[] = [];
   let delegationId: string | undefined;
   const remote = {
     online: true, stopFails: false, sendFails: false, status: 'running', permissions: [] as string[],
@@ -49,6 +50,7 @@ async function setup() {
     send(raw: string) {
       const msg = JSON.parse(raw);
       if (msg.type === 'run.start') runs.push(msg.runId);
+      if (msg.type === 'run.cancel') canceled.push(msg.runId);
       if (msg.type !== 'rpc') return;
       methods.push(msg.method);
       if (msg.method === 'work.create') delegationId = msg.params.delegationId;
@@ -89,7 +91,7 @@ async function setup() {
   }
   await start();
   return {
-    runs, methods, remote, restart, setAlarm, extract, start,
+    runs, canceled, methods, remote, restart, setAlarm, extract, start,
     hello: () => link.webSocketMessage(socket as unknown as WebSocket, JSON.stringify({
       type: 'hello', protocol: 1, agentdVersion: 'test', providers: [], metrics: null,
       paseo: { connected: true, version: null, error: null },
@@ -117,6 +119,12 @@ async function setup() {
       await Promise.all(pending);
     },
     state: async () => (await request('state')).json() as Promise<{ status: string; orchestration: { waitingWork: number } | null }>,
+    forget: async (id = userId) => {
+      const response = await link.fetch(new Request('https://local/forget', { method: 'POST', body: JSON.stringify({ userId: id }) }));
+      await Promise.all(pending);
+      return response.json();
+    },
+    rows: (table: string) => sql.prepare('SELECT * FROM ' + table).all(),
     notes: async () => (await rooms.messages(room.id)).filter(m => m.agentKey === 'claude'),
   };
 }
@@ -278,4 +286,48 @@ it('waits for approval and extracts memory once from the final conductor report,
   expect(h.extract).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(h.extract.mock.calls)).toContain('final report');
   expect((await h.state()).status).toBe('idle');
+});
+
+it('forgets a deleted user: cancels the turn, ignores its late result and keeps nothing', async () => {
+  const h = await setup();
+  expect(await h.forget('someone-else')).toEqual({ ok: true, rooms: 0 });
+  expect(h.rows('rooms')).toHaveLength(1);
+  expect(await h.forget()).toEqual({ ok: true, rooms: 1 });
+  expect(h.canceled).toEqual(h.runs);
+  await h.finish('late result', h.runs[0]);
+  for (const table of ['rooms', 'runs', 'seq', 'work_stops', 'work_creates']) expect(h.rows(table), table).toEqual([]);
+  expect(h.rows('kv').filter((row) => String(row.k).startsWith('orch:'))).toEqual([]);
+  expect(h.extract).not.toHaveBeenCalled();
+});
+
+it('still stops delegated work of a deleted user, without keeping what the work was about', async () => {
+  const h = await setup();
+  await h.finish(delegate);
+  h.remote.stopFails = true;
+  await h.forget();
+  expect(h.methods).toContain('work.stop');
+  expect(h.rows('work_stops')).toHaveLength(1);
+  expect(JSON.stringify([...h.rows('work_stops'), ...h.rows('kv')])).not.toContain('check tests');
+  h.restart();
+  h.remote.stopFails = false;
+  await h.tick(5 * WORK_POLL_MS);
+  h.remote.status = 'idle';
+  await h.tick(10 * WORK_POLL_MS);
+  for (const table of ['rooms', 'runs', 'seq', 'work_stops', 'work_creates']) expect(h.rows(table), table).toEqual([]);
+});
+
+it('drops the title of work whose creation was still waiting when the user was deleted', async () => {
+  const h = await setup();
+  let release!: (value: { agentId: string }) => void;
+  h.remote.create = () => new Promise((resolve) => { release = resolve; });
+  const finishing = h.finish(delegate);
+  await vi.waitFor(() => expect(h.methods).toContain('work.create'));
+  expect(JSON.stringify(h.rows('work_creates'))).toContain('check tests');
+  h.remote.stopFails = true;
+  await h.forget();
+  release({ agentId: 'job' });
+  await finishing;
+  expect(h.methods).toContain('work.stop');
+  expect(h.rows('work_stops')).toHaveLength(1);
+  expect(JSON.stringify([...h.rows('work_stops'), ...h.rows('work_creates'), ...h.rows('kv')])).not.toContain('check tests');
 });

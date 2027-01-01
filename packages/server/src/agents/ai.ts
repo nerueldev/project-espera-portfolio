@@ -55,6 +55,12 @@ export async function removeMemoryVector(env: AiEnv, id: string): Promise<void> 
   try { await env.VECTORIZE.deleteByIds([id]); } catch { /* secondary index */ }
 }
 
+/** Account deletion: unlike a single removal, a failure here is reported so nothing is left behind silently. */
+export async function removeMemoryVectors(env: AiEnv, ids: string[]): Promise<void> {
+  if (!env.VECTORIZE) return;
+  for (let start = 0; start < ids.length; start += 100) await env.VECTORIZE.deleteByIds(ids.slice(start, start + 100));
+}
+
 /** Semantic scores for memories this user owns; callers still filter by scope from D1. */
 export async function semanticScores(env: AiEnv, userId: string, query: string): Promise<Record<string, number>> {
   if (!env.VECTORIZE || !query.trim()) return {};

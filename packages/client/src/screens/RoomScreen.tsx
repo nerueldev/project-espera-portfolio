@@ -1,4 +1,5 @@
 import { readPreference, writePreference } from '../services/preferences.js';
+import { drafts } from '../services/drafts.js';
 import { openStream } from '../services/transport.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, ArrowUp, Cpu, Crown, Hammer, Layers, ListOrdered, Loader2, MoreHorizontal, Square, WifiOff } from 'lucide-react';
@@ -346,7 +347,8 @@ function WorkNote({ message, agent }: { message: Message; agent: AgentKey }) {
 const REPLY_KEY = import.meta.env.MODE === 'demo' ? 'espera_demo_reply_style' : 'espera_reply_style';
 function Composer({ room, running, onSent, onStopSettled }: { room: Room; running: boolean; onSent: (message: Message) => void; onStopSettled: () => void }) {
   const toast = useToast();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => drafts.get(room.id) ?? '');
+  useEffect(() => { if (draft) drafts.set(room.id, draft); else drafts.delete(room.id); }, [draft, room.id]);
   const [replyStyle, setReplyStyle] = useState<ReplyStyle>(() => readPreference(REPLY_KEY) === 'parallel' ? 'parallel' : 'sequential');
   const [maxTurns, setMaxTurns] = useState<number | ''>('');
   const [sending, setSending] = useState(false);
@@ -375,6 +377,7 @@ function Composer({ room, running, onSent, onStopSettled }: { room: Room; runnin
     setSending(true);
     try {
       const result = await agentsApi.sendTurn(room.id, { content, replyStyle, ...(room.mode === 'debate' && maxTurns ? { maxTurns: Number(maxTurns) } : {}) });
+      if (drafts.get(room.id) === draft) drafts.delete(room.id); // also when this screen was left meanwhile
       setDraft((current) => current === draft ? '' : current);
       onSent(result.userMessage);
     } catch (e) { toast('error', errorText(e)); }

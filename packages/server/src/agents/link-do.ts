@@ -121,6 +121,7 @@ export class AgentLink extends DurableObject<LinkEnv> {
     return row.n;
   }
   private emit(convId: string, event: Omit<RoomStreamEvent, 'seq'> & { seq?: number }): void {
+    if (!this.room(convId)) return; // forgotten while a turn was still finishing
     const full = { ...event, seq: this.nextSeq(convId) };
     const subscribers = this.roomSubscribers.get(convId);
     if (!subscribers?.size) return;
@@ -222,6 +223,11 @@ export class AgentLink extends DurableObject<LinkEnv> {
     }
 
     if (path === '/work/stream') return this.subscribeWork(request);
+
+    if (path === '/forget' && request.method === 'POST') {
+      const { userId } = await request.json() as { userId: string };
+      return Response.json(await this.forgetUser(userId));
+    }
 
     const roomMatch = path.match(/^\/rooms\/([^/]+)\/(turn|stream|stop|state)$/);
     if (roomMatch) {
@@ -755,7 +761,8 @@ export class AgentLink extends DurableObject<LinkEnv> {
 
   // These rows belong to individual work cards, never to the room's current turn.
   private queueStop(convId: string, work: OrchestrationWork, reason: PendingWorkStop['reason']): PendingWorkStop {
-    const stop = { convId, work, reason, attempts: 0, retryAt: Date.now() };
+    const stop = { convId, work: { ...work }, reason, attempts: 0, retryAt: Date.now() };
+    if (!this.room(convId)) stop.work.title = '';
     this.sql.exec('INSERT INTO work_stops (message_id, agent_id, retry_at, payload) VALUES (?, ?, ?, ?)', work.messageId, work.agentId, stop.retryAt, JSON.stringify(stop));
     return stop;
   }
@@ -774,7 +781,10 @@ export class AgentLink extends DurableObject<LinkEnv> {
       const first = stop.attempts === 0;
       stop.retryAt = Date.now() + Math.min(15, 2 ** Math.min(stop.attempts, 4)) * WORK_POLL_MS;
       stop.attempts++;
-      const save = () => this.sql.exec('UPDATE work_stops SET retry_at = ?, payload = ? WHERE message_id = ?', stop.retryAt, JSON.stringify(stop), messageId);
+      const save = () => {
+        if (!this.room(convId)) work.title = '';
+        this.sql.exec('UPDATE work_stops SET retry_at = ?, payload = ? WHERE message_id = ?', stop.retryAt, JSON.stringify(stop), messageId);
+      };
       save();
       await this.scheduleAlarm();
       // A stop acknowledgement only means the request was accepted. On retry,
@@ -838,6 +848,42 @@ export class AgentLink extends DurableObject<LinkEnv> {
     // If agentd never answers the cancel, the alarm closes the run at its deadline.
     this.emitState(convId);
     return { ok: true, canceled: active.length };
+  }
+
+  /**
+   * Account deletion: stop this user's turns and erase their rooms. A delegated
+   * job that is still running keeps only its ids here, until its stop is confirmed.
+   */
+  private async forgetUser(userId: string): Promise<{ ok: true; rooms: number }> {
+    const convIds = this.sql.exec('SELECT conv_id FROM rooms WHERE user_id = ? UNION SELECT conv_id FROM runs WHERE user_id = ?', userId, userId)
+      .toArray().map((row) => String(row.conv_id));
+    const stops: PendingWorkStop[] = [];
+    for (const convId of convIds) {
+      const unfinished = this.orch(convId)?.work.filter((w) => !w.done) ?? [];
+      const runs = this.activeRuns(convId);
+      this.setOrch(convId, null);
+      for (const table of ['rooms', 'runs', 'seq']) this.sql.exec(`DELETE FROM ${table} WHERE conv_id = ?`, convId);
+      this.sql.exec(`UPDATE work_creates SET title = '' WHERE conv_id = ?`, convId);
+      for (const { payload } of this.sql.exec('SELECT payload FROM work_stops').toArray()) {
+        const stop = JSON.parse(String(payload)) as PendingWorkStop;
+        if (stop.convId !== convId) continue;
+        stop.work.title = '';
+        this.sql.exec('UPDATE work_stops SET payload = ? WHERE message_id = ?', JSON.stringify(stop), stop.work.messageId);
+      }
+      stops.push(...unfinished.map((work) => this.queueStop(convId, work, 'user')));
+      for (const run of runs) {
+        this.partial.delete(run.run_id);
+        this.sendAgentd({ type: 'run.cancel', runId: run.run_id });
+      }
+      this.launchingRooms.delete(convId);
+      for (const writer of this.roomSubscribers.get(convId) ?? []) writer.close().catch(() => undefined);
+      this.roomSubscribers.delete(convId);
+    }
+    if (stops.length) {
+      await this.scheduleAlarm();
+      this.ctx.waitUntil(Promise.all(stops.map((stop) => this.attemptStop(stop))));
+    }
+    return { ok: true, rooms: convIds.length };
   }
 
   private async extractMemories(plan: TurnPlan, run: RunRow, assistantText: string): Promise<void> {

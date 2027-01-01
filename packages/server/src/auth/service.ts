@@ -180,9 +180,16 @@ export class AuthService {
     return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie('espera_session', '', { maxAge: 0 }) } });
   }
 
-  async deleteAccount(request: Request): Promise<Response> {
+  /** `cleanup` erases what lives outside D1. It runs first: once the rows are gone, nothing says what else belonged to the user. */
+  async deleteAccount(request: Request, cleanup?: (userId: string) => Promise<void>): Promise<Response> {
     const user = await this.currentUser(request);
     if (!user) return Response.json({ error: 'authentication_required' }, { status: 401 });
+    try {
+      await cleanup?.(user.id);
+    } catch (error) {
+      console.error('[account] cleanup failed', error instanceof Error ? error.name : 'unknown');
+      return Response.json({ error: 'account_cleanup_failed', message: '일부 데이터를 지우지 못해 계정을 삭제하지 않았습니다. 잠시 뒤 다시 시도하세요.' }, { status: 503 });
+    }
     await this.db.prepare('DELETE FROM users WHERE id = ?').bind(user.id).run();
     return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie('espera_session', '', { maxAge: 0 }) } });
   }

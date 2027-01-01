@@ -4,6 +4,7 @@ import { ArrowUp, Crown } from 'lucide-react';
 import { AGENT_KEYS, MAX_ORCHESTRATION_ROUNDS, type AgentKey, type Project, type RoomMode } from '@espera/shared';
 import { api } from '../services/api.js';
 import { AGENT_META, agentsApi, errorText } from '../services/agents.js';
+import { drafts } from '../services/drafts.js';
 import { navigate } from '../app/router.js';
 import { MODE_META, useRooms } from '../app/rooms.js';
 import { useStatus, useToast } from '../app/status.js';
@@ -68,7 +69,7 @@ export function NewRoomScreen() {
       upsert(room);
       if (message.trim()) {
         try { await agentsApi.sendTurn(room.id, { content: message.trim() }); }
-        catch (e) { toast('error', errorText(e)); }
+        catch (e) { drafts.set(room.id, message.trim()); toast('error', errorText(e)); } // the room opens with the text still in its composer
       }
       navigate({ name: 'room', id: room.id }, true);
     } catch (e) {

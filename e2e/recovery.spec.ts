@@ -77,3 +77,28 @@ test('work detail keeps stop errors across refreshes and handles a missing remot
   await expect(stop).toBeDisabled();
   expect(attempts).toBe(2);
 });
+
+test('a first message that could not be sent is still in the composer of the new room', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/api/rooms/*/turns', route => {
+    attempts++;
+    return route.fulfill({ status: 503, json: { error: 'agent_server_offline' } });
+  });
+  await page.goto('/#/new');
+  await page.getByLabel('첫 메시지', { exact: true }).fill('잃어버리면 안 되는 긴 첫 메시지');
+  await page.getByRole('button', { name: '시작하고 보내기' }).click();
+  const composer = page.getByRole('textbox', { name: '메시지', exact: true });
+  await expect(composer).toHaveValue('잃어버리면 안 되는 긴 첫 메시지');
+  // It survives leaving the room, and a sent or cleared draft does not come back.
+  const room = page.url();
+  await page.goto('/#/rooms');
+  await expect(composer).toBeHidden();
+  await page.goto(room);
+  await expect(composer).toHaveValue('잃어버리면 안 되는 긴 첫 메시지');
+  await composer.fill('');
+  await page.goto('/#/rooms');
+  await expect(composer).toBeHidden();
+  await page.goto(room);
+  await expect(composer).toHaveValue('');
+  expect(attempts).toBe(1);
+});

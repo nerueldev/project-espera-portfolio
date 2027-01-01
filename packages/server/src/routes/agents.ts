@@ -67,6 +67,13 @@ async function doJson(env: AgentRoutesEnv, path: string, init?: RequestInit): Pr
   return { status: response.status, body };
 }
 
+/** Erases what the agent link stores about a user who is deleting their account. */
+export async function forgetAgentUser(env: AgentRoutesEnv, userId: string): Promise<void> {
+  if (!env.AGENT_LINK) return;
+  const { status } = await doJson(env, '/forget', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId }) });
+  if (status !== 200) throw new Error('agent_link_forget_failed');
+}
+
 export async function linkRpc(env: AgentRoutesEnv, method: string, params: unknown = {}, timeoutMs = 30_000): Promise<{ status: number; body: any }> {
   const res = await doJson(env, '/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method, params, timeoutMs }) });
   if (res.body?.ok === false) {
