@@ -11,7 +11,7 @@ import { requestUserId } from '../auth/service.js';
 
 // A 401 from this API means the Espera session expired, so the client signs out on it.
 // Upstream 401/403 means the provider rejected the user's API key; report that as 422 instead.
-function providerErrorStatus(error: ProviderError): ContentfulStatusCode {
+export function providerErrorStatus(error: ProviderError): ContentfulStatusCode {
   if (error.status === 401 || error.status === 403) return 422;
   return (error.status || 502) as ContentfulStatusCode;
 }
@@ -33,8 +33,9 @@ export function createProviderRoutes(db: D1Database, registry: ProviderRegistry,
 
   router.post('/models', async (c) => {
     try {
-      const body: any = await c.req.json();
+      const body: any = await c.req.json().catch(() => ({}));
       if (!body.providerId || (!body.credential?.apiKey && body.providerId !== 'mock')) return c.json({ error: { code: 'invalid_credential', message: 'An API key is required.' } }, 400);
+      if (!registry.has(body.providerId)) return c.json({ error: { code: 'unknown_provider', message: 'Unknown provider' } }, 400);
       const models = await registry.get(body.providerId).listModels(body.credential);
       return c.json({ models });
     } catch (error) {
@@ -44,10 +45,11 @@ export function createProviderRoutes(db: D1Database, registry: ProviderRegistry,
   });
 
   router.post('/validate', async (c) => {
-    const parsed = ValidateProviderCredentialSchema.safeParse(await c.req.json());
+    const parsed = ValidateProviderCredentialSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'Validation failed', details: parsed.error.flatten() }, 400);
     try {
       const { providerId, credential } = parsed.data;
+      if (!registry.has(providerId)) return c.json({ error: { code: 'unknown_provider', message: 'Unknown provider' } }, 400);
       const isValid = await registry.get(providerId).validateCredential(credential);
       return c.json({ providerId, isValid, maskedKey: maskApiKey(credential.apiKey), testedAt: new Date().toISOString() });
     } catch (error) {
@@ -66,7 +68,7 @@ export function createProviderRoutes(db: D1Database, registry: ProviderRegistry,
     const userId = requestUserId(c);
     const body: any = await c.req.json().catch(() => ({}));
     if (!body.name || !body.providerId || !Array.isArray(body.models)) return c.json({ error: 'name, providerId, and models are required' }, 400);
-    if (!registry.list().some((provider) => provider.id === body.providerId)) return c.json({ error: 'Unknown provider' }, 400);
+    if (!registry.has(body.providerId)) return c.json({ error: 'Unknown provider' }, 400);
     await userRepo.ensureUser(userId, 'Espera User');
     const connection = await connectionRepo.upsert({
       id: body.id,

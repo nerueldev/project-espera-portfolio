@@ -29,7 +29,8 @@ npm run build
 npm run test:e2e
 
 # Production smoke test (uses Mock Provider and cleans up temporary metadata)
-ESPERA_API_URL=https://api.example.invalid npm run test:production
+# ESPERA_WEB_ORIGIN is your web address, the same value as ESPERA_ALLOWED_ORIGIN
+ESPERA_API_URL=https://api.example.invalid ESPERA_WEB_ORIGIN=https://web.example.invalid npm run test:production
 ```
 
 ## Self-hosting on Cloudflare

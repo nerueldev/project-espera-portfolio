@@ -62,6 +62,8 @@ export class MemoryLifecycleCoordinator {
       });
 
       created.push(mem);
+      // One reply can yield the same fact twice; compare later candidates with it too.
+      existing.push(mem);
     }
 
     return created;

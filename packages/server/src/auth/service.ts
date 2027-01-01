@@ -35,7 +35,9 @@ async function sha256(value: string): Promise<string> {
 function cookieValue(header: string | undefined, name: string): string | null {
   if (!header) return null;
   const part = header.split(';').map((item) => item.trim()).find((item) => item.startsWith(`${name}=`));
-  return part ? decodeURIComponent(part.slice(name.length + 1)) : null;
+  if (!part) return null;
+  // Cookies are client input: a malformed escape is a missing cookie, not a 500.
+  try { return decodeURIComponent(part.slice(name.length + 1)); } catch { return null; }
 }
 
 export function cookie(name: string, value: string, options: { maxAge?: number; path?: string; httpOnly?: boolean; sameSite?: string; secure?: boolean } = {}): string {

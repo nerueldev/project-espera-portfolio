@@ -282,14 +282,32 @@ function AiSection() {
 }
 
 // ------------------------------------------------------------------ chat settings
+/** Saves once typing is done: clamping every keystroke turns "600" into "30". */
+function NumberField({ value, min, max, label, className, onCommit }: { value: number; min: number; max: number; label: string; className: string; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => { setDraft(String(value)); }, [value]);
+  function commit() {
+    const typed = Math.round(Number(draft));
+    const next = draft.trim() && Number.isFinite(typed) ? Math.min(max, Math.max(min, typed)) : value;
+    setDraft(String(next));
+    if (next !== value) onCommit(next);
+  }
+  return (
+    <input type="number" min={min} max={max} className={className} value={draft} aria-label={label}
+      onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+  );
+}
+
 function ChatSection() {
   const toast = useToast();
   const [settings, setSettings] = useState<ChatSettings>(DEFAULT_CHAT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => { agentsApi.getSettings().then((d) => { setSettings(d.settings); setLoaded(true); }).catch((e) => toast('error', errorText(e))); }, [toast]);
   async function save(next: ChatSettings) {
+    const previous = settings;
     setSettings(next);
-    try { await agentsApi.putSettings(next); } catch (e) { toast('error', errorText(e)); }
+    try { await agentsApi.putSettings(next); } catch (e) { setSettings(previous); toast('error', errorText(e)); }
   }
   if (!loaded) return <p className="empty">불러오는 중…</p>;
   return (
@@ -297,13 +315,13 @@ function ChatSection() {
       <div className="group">
         <div className="row">
           <div className="flex-1"><div>토론 기본 턴 수</div><div className="row-sub">AI끼리는 사용자가 시작한 토론에서만, 이 횟수까지 말합니다.</div></div>
-          <input type="number" min={1} max={30} className="input !w-20 text-center" value={settings.defaultMaxTurns} aria-label="토론 기본 턴 수"
-            onChange={(e) => void save({ ...settings, defaultMaxTurns: Math.min(30, Math.max(1, Number(e.target.value) || 6)) })} />
+          <NumberField min={1} max={30} className="input !w-20 text-center" value={settings.defaultMaxTurns} label="토론 기본 턴 수"
+            onCommit={(defaultMaxTurns) => void save({ ...settings, defaultMaxTurns })} />
         </div>
         <div className="row">
           <div className="flex-1"><div>답변 제한 시간(초)</div><div className="row-sub">이 시간 안에 답이 없으면 멈춥니다.</div></div>
-          <input type="number" min={30} max={1800} className="input !w-24 text-center" value={settings.runTimeoutSec} aria-label="답변 제한 시간"
-            onChange={(e) => void save({ ...settings, runTimeoutSec: Math.min(1800, Math.max(30, Number(e.target.value) || 300)) })} />
+          <NumberField min={30} max={1800} className="input !w-24 text-center" value={settings.runTimeoutSec} label="답변 제한 시간"
+            onCommit={(runTimeoutSec) => void save({ ...settings, runTimeoutSec })} />
         </div>
         <div className="row">
           <div className="flex-1"><div>기억 후보 만들기</div><div className="row-sub">대화에서 기억 후보를 뽑아 ‘기억’ 탭에 올립니다. 승인 전에는 어떤 AI에게도 보이지 않습니다.</div></div>

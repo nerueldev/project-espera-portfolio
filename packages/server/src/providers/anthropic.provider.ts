@@ -7,7 +7,12 @@ import type {
   ProviderResponse,
   ProviderStreamChunk,
 } from '@espera/shared';
-import { endpoint, normalizeBaseUrl, safeFetch, statusError } from './http.js';
+import { endpoint, normalizeBaseUrl, safeFetch, statusError, streamError } from './http.js';
+import { parseEvent, sseData } from './sse.js';
+
+// Current models think before they answer, and thinking counts against this
+// limit. A small limit cuts the answer off or leaves it empty.
+const DEFAULT_MAX_TOKENS = 16000;
 
 export class AnthropicProvider implements LLMProvider {
   public readonly id = 'anthropic';
@@ -26,38 +31,36 @@ export class AnthropicProvider implements LLMProvider {
     try { await this.listModels(credential); return true; } catch { return false; }
   }
 
-  async generate(request: ProviderGenerateRequest): Promise<ProviderResponse> {
-    const apiKey = request.credential?.apiKey;
-    if (!apiKey) {
-      throw new Error('Anthropic API Key is required');
-    }
-
-    const systemMsg = request.messages.find((m) => m.role === 'system')?.content;
-    const chatMsgs = request.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => ({
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-      }));
-
-    const requestUrl = endpoint(normalizeBaseUrl(request.credential?.endpointUrl, 'https://api.anthropic.com/v1').replace(/\/messages$/, ''), 'messages');
-    const payload = {
-      model: request.modelId,
-      system: systemMsg,
-      messages: chatMsgs,
-      max_tokens: request.maxTokens ?? 2048,
-      temperature: request.temperature ?? 0.7,
-    };
-
-    const res = await safeFetch(requestUrl, {
+  private send(request: ProviderGenerateRequest, apiKey: string, stream: boolean): Promise<Response> {
+    const base = normalizeBaseUrl(request.credential?.endpointUrl, 'https://api.anthropic.com/v1').replace(/\/messages$/, '');
+    // The context engine sends several system messages (instructions, then the
+    // summary of the earlier conversation); Anthropic takes them as one field.
+    const system = request.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+    return safeFetch(endpoint(base, 'messages'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body: JSON.stringify(payload),
-    });
+      body: JSON.stringify({
+        model: request.modelId,
+        system: system || undefined,
+        messages: request.messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role, content: m.content })),
+        max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
+        // Current models reject a non-default temperature, so only send one that was asked for.
+        temperature: request.temperature,
+        ...(stream ? { stream: true } : {}),
+      }),
+      signal: request.signal,
+    }, apiKey);
+  }
+
+  async generate(request: ProviderGenerateRequest): Promise<ProviderResponse> {
+    const apiKey = request.credential?.apiKey;
+    if (!apiKey) throw statusError(401);
+
+    const res = await this.send(request, apiKey, false);
 
     if (!res.ok) throw statusError(res.status);
 
@@ -82,67 +85,20 @@ export class AnthropicProvider implements LLMProvider {
 
   async *stream(request: ProviderGenerateRequest): AsyncIterable<ProviderStreamChunk> {
     const apiKey = request.credential?.apiKey;
-    if (!apiKey) {
-      throw new Error('Anthropic API Key is required for streaming');
-    }
+    if (!apiKey) throw statusError(401);
 
-    const systemMsg = request.messages.find((m) => m.role === 'system')?.content;
-    const chatMsgs = request.messages
-      .filter((m) => m.role !== 'system')
-      .map((m) => ({
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-      }));
-
-    const requestUrl = endpoint(normalizeBaseUrl(request.credential?.endpointUrl, 'https://api.anthropic.com/v1').replace(/\/messages$/, ''), 'messages');
-    const payload = {
-      model: request.modelId,
-      system: systemMsg,
-      messages: chatMsgs,
-      max_tokens: request.maxTokens ?? 2048,
-      temperature: request.temperature ?? 0.7,
-      stream: true,
-    };
-
-    const res = await safeFetch(requestUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify(payload),
-    });
+    const res = await this.send(request, apiKey, true);
 
     if (!res.ok || !res.body) throw statusError(res.status);
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data: ')) continue;
-        const dataStr = trimmed.slice(6);
-        try {
-          const parsed = JSON.parse(dataStr);
-          if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
-            yield { delta: parsed.delta.text, isComplete: false };
-          } else if (parsed.type === 'message_stop') {
-            yield { delta: '', isComplete: true };
-            return;
-          }
-        } catch {
-          // ignore chunk parse error
-        }
+    for await (const data of sseData(res.body)) {
+      const event = parseEvent(data);
+      if (!event) continue;
+      if (event.type === 'error') throw streamError(event.error);
+      if (event.type === 'content_block_delta' && event.delta?.text) {
+        yield { delta: event.delta.text, isComplete: false };
+      } else if (event.type === 'message_stop') {
+        break;
       }
     }
 

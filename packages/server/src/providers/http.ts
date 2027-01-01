@@ -25,7 +25,14 @@ function blockedIp(host: string) {
   const version = net.isIP(h);
   if (!version) return false;
   if (version === 4) { const p = h.split('.').map(Number); return p[0] === 0 || p[0] === 10 || p[0] === 127 || (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) || (p[0] === 192 && p[1] === 168) || p[0] >= 224 || (p[0] === 100 && p[1] >= 64 && p[1] <= 127); }
-  return h === '::1' || h === '::' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe80') || h.startsWith('::ffff:10.') || h.startsWith('::ffff:192.168.');
+  // URL parsing rewrites IPv4-mapped addresses to hex (::ffff:7f00:1), so the
+  // embedded IPv4 address has to be decoded before it can be checked.
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
+  if (mapped) {
+    const high = parseInt(mapped[1], 16); const low = parseInt(mapped[2], 16);
+    return blockedIp([high >> 8, high & 255, low >> 8, low & 255].join('.'));
+  }
+  return h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89a-f]/.test(h) || /^ff/.test(h);
 }
 
 export function normalizeBaseUrl(value: string | undefined, fallback: string) {
@@ -38,7 +45,8 @@ export function normalizeBaseUrl(value: string | undefined, fallback: string) {
   if (url.search) throw new ProviderError('invalid_endpoint', 'Endpoint query strings are not allowed', 400);
   const policy = configuredEndpointPolicy || process.env.ESPERA_ENDPOINT_POLICY || (process.env.NODE_ENV === 'production' ? 'official-only' : 'development-local');
   const official = ['api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com'].includes(url.hostname);
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+  // IPv6 hosts keep their brackets in URL.hostname; net.isIP() rejects those.
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
   const ipLiteral = net.isIP(hostname) !== 0;
   const local = isLocalHostname(hostname) || (hostname.length > 0 && !hostname.includes('.') && !hostname.includes(':')) || ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(hostname) || blockedIp(hostname);
   if (policy === 'official-only' && !official) throw new ProviderError('endpoint_blocked', 'Only official provider endpoints are allowed', 400);
@@ -61,4 +69,11 @@ export function openAIBase(value?: string) {
 }
 export async function safeFetch(url: string, init: RequestInit, apiKey?: string) { try { const response = await fetch(url, { ...init, redirect: 'manual' }); if (response.status >= 300 && response.status < 400) throw new ProviderError('invalid_endpoint', 'Provider redirects are not allowed', 400); return response; } catch (error) { if (error instanceof ProviderError) throw error; const message = error instanceof Error ? error.message : 'network failure'; throw new ProviderError('network_error', apiKey ? message.replaceAll(apiKey, '[REDACTED]') : message); } }
 export function statusError(status: number): ProviderError { if (status === 401) return new ProviderError('invalid_credential', 'Invalid API key', 401); if (status === 403) return new ProviderError('permission_denied', 'Permission denied', 403); if (status === 404) return new ProviderError('model_not_found', 'Endpoint or model not found', 404); if (status === 429) return new ProviderError('rate_limited', 'Rate limit exceeded', 429); return new ProviderError(status >= 500 ? 'provider_unavailable' : 'invalid_response', `Provider request failed (${status})`, status); }
+/** An error a provider reports inside a stream that already answered 200. */
+export function streamError(error: any): ProviderError {
+  const kind = String(error?.type || error?.code || error?.status || '').toLowerCase();
+  if (/rate_limit|resource_exhausted|429/.test(kind)) return statusError(429);
+  if (/overloaded|unavailable|server_error|api_error|internal|5\d\d/.test(kind)) return statusError(503);
+  return new ProviderError('stream_interrupted', 'The provider stopped the response with an error');
+}
 export function authHeaders(credential: ProviderCredential): Record<string, string> { const headers: Record<string, string> = {}; if (credential.apiKey) headers.Authorization = `Bearer ${credential.apiKey}`; return headers; }
