@@ -126,7 +126,7 @@ export function createApp(db: D1Database, registry?: ProviderRegistry, options?:
     });
   });
 
-  app.route('/api/auth', createAuthRoutes(db, authConfig));
+  app.route('/api/auth', createAuthRoutes(db, authConfig, agentEnv));
 
   app.route('/api/chat', createChatRoutes(db, providerRegistry, options?.credentialEncryptionKey));
   app.route('/api/conversations', createConversationRoutes(db));

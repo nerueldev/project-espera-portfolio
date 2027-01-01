@@ -90,18 +90,6 @@ export class RoomRepository {
     await this.db.prepare(`UPDATE messages SET content = ?, run_status = ?, model_id = COALESCE(?, model_id) WHERE id = ?`).bind(content, status, model, id).run();
   }
 
-  /** Marks messages left 'running' (e.g. after a control-plane restart) as interrupted. */
-  async failStale(conversationId: string, keepIds: string[]): Promise<number> {
-    const res = await this.db.prepare(`SELECT id FROM messages WHERE conversation_id = ? AND run_status = 'running'`).bind(conversationId).all<{ id: string }>();
-    let n = 0;
-    for (const row of res.results || []) {
-      if (keepIds.includes(row.id)) continue;
-      await this.db.prepare(`UPDATE messages SET run_status = 'interrupted' WHERE id = ?`).bind(row.id).run();
-      n++;
-    }
-    return n;
-  }
-
   private async touch(conversationId: string): Promise<void> {
     await this.db.prepare(`UPDATE conversations SET updated_at = datetime('now') WHERE id = ?`).bind(conversationId).run();
   }

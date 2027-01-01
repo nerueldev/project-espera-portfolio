@@ -13,7 +13,7 @@ When you send a message or request a model list, the selected Provider receives 
 
 ## Deleting your data
 
-Use **Account → Delete account** to delete the account and its Espera data from the live database. This also deletes any encrypted Provider key and signs you out. This action cannot be undone. GitHub's authorization for Espera can be revoked separately in your GitHub account settings.
+Use **Account → Delete account** to delete the account and its Espera data from the live database. This also deletes any encrypted Provider key and signs you out. Memory vectors in the search index and the rooms kept by the agent link are erased as well. If either cannot be erased, the account is kept so that you can try again. A delegated job that is still running is stopped, and only its ids stay until the stop is confirmed. Files and CLI history on your own agent server are not touched. This action cannot be undone. GitHub's authorization for Espera can be revoked separately in your GitHub account settings.
 
 The demo has no automatic conversation-retention period. If you do not want the demo to retain data, delete your account after use. Cloudflare may process service metadata under its own terms.
 
@@ -28,6 +28,6 @@ Project Espera는 개인이 운영하는 베타 Demo입니다. 기밀 정보나 
 
 메시지 전송과 모델 목록 요청에 필요한 데이터는 선택한 Provider로 전달되며, 해당 Provider의 약관과 개인정보 처리 방침이 적용됩니다. Demo 운영자는 Cloudflare 계정과 데이터베이스를 관리하므로 저장된 데이터에 기술적으로 접근할 수 있습니다. 애플리케이션 오류 로그에는 요청 본문이나 자격 증명을 기록하지 않습니다.
 
-**계정 메뉴 → 계정 삭제**를 선택하면 운영 중인 데이터베이스에서 계정과 Espera 데이터를 삭제하고 로그아웃합니다. 저장된 암호화 API Key도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다. GitHub의 Espera 앱 권한은 GitHub 계정 설정에서 별도로 해제할 수 있습니다.
+**계정 메뉴 → 계정 삭제**를 선택하면 운영 중인 데이터베이스에서 계정과 Espera 데이터를 삭제하고 로그아웃합니다. 저장된 암호화 API Key도 함께 삭제됩니다. 검색용 Memory 벡터와 에이전트 연결에 남은 방 정보도 지우며, 지우지 못하면 계정을 그대로 두고 다시 시도할 수 있게 합니다. 아직 실행 중인 위임 작업은 중지하고, 중지가 확인될 때까지 작업 ID만 남깁니다. 직접 운영하는 에이전트 서버의 파일과 CLI 기록은 건드리지 않습니다. 이 작업은 되돌릴 수 없습니다. GitHub의 Espera 앱 권한은 GitHub 계정 설정에서 별도로 해제할 수 있습니다.
 
 자동 대화 보존 기한은 설정되어 있지 않습니다. Demo 사용 후 데이터를 보존하지 않으려면 계정을 삭제하세요. Cloudflare는 자체 약관에 따라 서비스 메타데이터를 처리할 수 있습니다.
