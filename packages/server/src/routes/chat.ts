@@ -17,6 +17,12 @@ import { requestUserId } from '../auth/service.js';
 import { ProviderConnectionRepository } from '../db/repositories/provider-connection.repo.js';
 import type { Message } from '@espera/shared';
 import { ProviderError } from '../providers/http.js';
+import { providerErrorStatus } from './providers.js';
+
+/** A blocked or cut-off turn can answer 200 with no text; that is a failure, not a reply. */
+function requireReply(text: string): void {
+  if (!text.trim()) throw new ProviderError('invalid_response', 'The model returned an empty response');
+}
 
 export function createChatRoutes(db: D1Database, registry: ProviderRegistry, credentialEncryptionKey?: string) {
   const router = new Hono();
@@ -34,6 +40,17 @@ export function createChatRoutes(db: D1Database, registry: ProviderRegistry, cre
   );
   const projectRepo = new ProjectRepository(db);
   const connectionRepo = new ProviderConnectionRepository(db);
+
+  // The reply is already saved when memories are extracted, so a failure here
+  // must not turn the finished answer into an error.
+  const extractMemories = async (turn: Parameters<typeof memoryCoordinator.processTurn>[0]) => {
+    try {
+      return await memoryCoordinator.processTurn(turn);
+    } catch (error) {
+      console.error('[ChatRoute] Memory extraction failed:', error instanceof Error ? error.name : 'unknown_error');
+      return [];
+    }
+  };
 
   router.post('/', async (c) => {
     const rawBody = await c.req.json().catch(() => null);
@@ -166,6 +183,8 @@ export function createChatRoutes(db: D1Database, registry: ProviderRegistry, cre
             }
           }
 
+          requireReply(fullAssistantReply);
+
           // Save assistant message to D1
           const assistantMsg = regenerationTarget
             ? await convRepo.updateMessage(regenerationTarget.id, convId, { content: fullAssistantReply, providerId: body.providerId, modelId: body.modelId })
@@ -173,7 +192,7 @@ export function createChatRoutes(db: D1Database, registry: ProviderRegistry, cre
           responsePersisted = true;
 
           // Trigger asynchronous memory candidate extraction
-          const newCandidates = await memoryCoordinator.processTurn({
+          const newCandidates = await extractMemories({
             userId: user.id,
             projectId,
             messageId: assistantMsg.id,
@@ -203,19 +222,23 @@ export function createChatRoutes(db: D1Database, registry: ProviderRegistry, cre
         }
       });
     } else {
+      let responsePersisted = false;
       try {
         // Non-streaming response
         const response = await provider.generate({
           modelId: body.modelId,
           messages: composition.messages,
           credential,
+          signal: c.req.raw.signal,
         });
+        requireReply(response.content);
 
         const assistantMsg = regenerationTarget
           ? await convRepo.updateMessage(regenerationTarget.id, convId, { content: response.content, providerId: body.providerId, modelId: body.modelId })
           : await convRepo.addMessage({ conversationId: convId, role: 'assistant', content: response.content, providerId: body.providerId, modelId: body.modelId });
+        responsePersisted = true;
 
-        const newCandidates = await memoryCoordinator.processTurn({
+        const newCandidates = await extractMemories({
           userId: user.id,
           projectId,
           messageId: assistantMsg.id,
@@ -233,7 +256,8 @@ export function createChatRoutes(db: D1Database, registry: ProviderRegistry, cre
           newPendingMemoriesCount: newCandidates.length,
         });
       } catch (error) {
-        if (createdUserMessage) await convRepo.deleteMessage(userMsg.id, convId);
+        if (createdUserMessage && !responsePersisted) await convRepo.deleteMessage(userMsg.id, convId);
+        if (error instanceof ProviderError) return c.json({ error: error.message, code: error.code }, providerErrorStatus(error));
         throw error;
       }
     }

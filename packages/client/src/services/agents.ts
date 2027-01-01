@@ -1,6 +1,7 @@
 import { apiFetch } from './transport.js';
 import type { AgentKey, AgentProfile, AgentProfileUpdate, AuthProbe, ChatSettings, Memory, Message, ModelChoice, ProviderStatus, ReplyStyle, RoomMode, RoomSettings } from '@espera/shared';
 import { ApiError } from './api.js';
+import { parseServerTime } from './time.js';
 
 /** Espera 2.0 API: AI personas over subscription CLIs, rooms, work mode, backup. */
 
@@ -140,7 +141,7 @@ export function errorText(error: unknown, fallback = '요청을 처리하지 못
 
 export function formatAgo(value: number | string | null | undefined): string {
   if (!value) return '—';
-  const time = typeof value === 'number' ? value : Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+  const time = typeof value === 'number' ? value : parseServerTime(value).getTime();
   const seconds = Math.round((Date.now() - time) / 1000);
   if (seconds < 60) return '방금';
   if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`;

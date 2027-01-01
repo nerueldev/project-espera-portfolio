@@ -30,7 +30,9 @@ export function AgentEditor({ agentKey }: { agentKey: AgentKey }) {
   const [form, setForm] = useState(() => (agent ? toForm(agent) : null));
   const [saving, setSaving] = useState(false);
   const [revisions, setRevisions] = useState<Array<{ version: number; changeReason: string; createdAt: string }> | null>(null);
-  useEffect(() => { if (agent) setForm(toForm(agent)); }, [agent]);
+  // The status poll hands over a new object every 30 seconds. Only another agent or
+  // a saved change (new version) may replace what is being typed.
+  useEffect(() => { if (agent) setForm(toForm(agent)); }, [agentKey, agent?.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const models = provider?.models ?? [];
   const effortsFor = (id: string) => (models.find((m) => m.id === id) ?? models.find((m) => m.isDefault) ?? models[0])?.efforts ?? [];

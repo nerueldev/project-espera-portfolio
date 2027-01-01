@@ -35,6 +35,21 @@ export async function indexMemory(env: AiEnv, memory: Memory): Promise<void> {
   }
 }
 
+/** Indexes many active memories at once (backup restore). */
+export async function indexMemories(env: AiEnv, memories: Array<Pick<Memory, 'id' | 'canonicalText' | 'scope' | 'userId'>>): Promise<void> {
+  if (!env.VECTORIZE) return;
+  for (let start = 0; start < memories.length; start += 50) {
+    const batch = memories.slice(start, start + 50);
+    try {
+      const vectors = await embed(env, batch.map((m) => m.canonicalText));
+      const rows = batch.flatMap((m, i) => (vectors?.[i] ? [{ id: m.id, values: vectors[i], metadata: { userId: m.userId, scope: m.scope ?? 'shared' } }] : []));
+      if (rows.length) await env.VECTORIZE.upsert(rows);
+    } catch (error) {
+      console.error('[vectorize] index failed', error instanceof Error ? error.name : 'unknown');
+    }
+  }
+}
+
 export async function removeMemoryVector(env: AiEnv, id: string): Promise<void> {
   if (!env.VECTORIZE) return;
   try { await env.VECTORIZE.deleteByIds([id]); } catch { /* secondary index */ }
