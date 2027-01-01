@@ -6,12 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
  * itself as offline and still let the user manage projects and rooms.
  *
  * Only auth endpoints are faked, and only where a signed-in/required-auth
- * session is needed (OAuth handoff, logout).
+ * session is needed (OAuth handoff, logout, account deletion in settings.spec.ts).
  *
- * Not covered here because the 2.0 UI no longer exposes them:
- * - Account deletion (DELETE /api/auth/account) and the rejected-API-key (BYOK)
- *   error mapping: covered by server/client unit tests
- *   (packages/server auth/account tests, packages/client/src/tests/describe-error.test.ts).
+ * Not covered here:
+ * - What account deletion erases on the server (packages/server auth/account tests).
+ * - The rejected-API-key (BYOK) error mapping, which the 2.0 UI no longer exposes
+ *   (packages/client/src/tests/describe-error.test.ts).
  */
 
 const unique = (prefix: string) => `${prefix} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
