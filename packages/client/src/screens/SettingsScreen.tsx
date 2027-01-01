@@ -1,13 +1,15 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Activity, Bot, ChevronRight, Database, FolderKanban, LogOut, MessageSquareText, Moon, RefreshCw, ScrollText, Server } from 'lucide-react';
+import { Activity, Bot, ChevronRight, Database, FolderKanban, LogOut, MessageSquareText, Moon, RefreshCw, ScrollText, Server, Trash2 } from 'lucide-react';
 import { AGENT_KEYS, DEFAULT_CHAT_SETTINGS, type ChatSettings } from '@espera/shared';
 import { api, type AuthState } from '../services/api.js';
 import { AGENT_META, agentsApi, errorText, formatAgo } from '../services/agents.js';
 import { href, navigate } from '../app/router.js';
 import { CLI_LABEL, CLI_OF, useStatus, useToast, type Signin } from '../app/status.js';
 import { AgentAvatar, CopyCommand, Segmented, SigninDot, Toggle, TopBar } from '../app/ui.js';
+import { useLanguage } from '../i18n.js';
 import type { ThemePreference } from '../theme.js';
 import { AgentEditor } from './AgentEditor.js';
+import { DeleteAccountSheet } from './DeleteAccount.js';
 
 const PersonaEditor = lazy(() => import('../components/Persona/PersonaEditor.js').then((m) => ({ default: m.PersonaEditor })));
 const ProjectsView = lazy(() => import('../components/Projects/ProjectsView.js').then((m) => ({ default: m.ProjectsView })));
@@ -46,6 +48,8 @@ export function SettingsScreen({ section, item, auth, onLoggedOut, theme, onThem
 
 function SettingsHub({ auth, onLoggedOut, theme, onThemeChange }: { auth: AuthState; onLoggedOut: () => void; theme: ThemePreference; onThemeChange: (t: ThemePreference) => void }) {
   const status = useStatus();
+  const { t } = useLanguage();
+  const [deleting, setDeleting] = useState(false);
   const errors = status.issues.filter((i) => i.level === 'error').length;
   const warns = status.issues.length - errors;
   const link = (section: string) => href({ name: 'settings', section, item: null });
@@ -110,11 +114,17 @@ function SettingsHub({ auth, onLoggedOut, theme, onThemeChange }: { auth: AuthSt
               : <div className="min-w-0 flex-1"><div className="truncate">{auth.user?.name ?? '소유자'}</div><div className="row-sub">GitHub 로그인</div></div>}
           </div>
           {!DEMO && auth.required && (
-            <button type="button" className="row !text-danger" onClick={() => { void api.logout().finally(onLoggedOut); }}>
-              <IconBox color="#dc2626"><LogOut /></IconBox><span className="flex-1">로그아웃</span>
-            </button>
+            <>
+              <button type="button" className="row !text-danger" onClick={() => { void api.logout().finally(onLoggedOut); }}>
+                <IconBox color="#dc2626"><LogOut /></IconBox><span className="flex-1">로그아웃</span>
+              </button>
+              <button type="button" className="row !text-danger" onClick={() => setDeleting(true)}>
+                <IconBox color="#dc2626"><Trash2 /></IconBox><span className="flex-1">{t('account.delete')}</span>
+              </button>
+            </>
           )}
         </div>
+        {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} onDeleted={onLoggedOut} />}
         <p className="mt-6 text-center text-[12px] text-fg-3">Espera 2.0 · 에이전트 서버 {status.server?.hello?.agentdVersion ?? '—'}</p>
       </div>
     </div>

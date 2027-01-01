@@ -177,3 +177,10 @@ test('the guide can launch a scenario and reach the memory inbox on a phone', as
   await expect(button(page, '승인').first()).toBeVisible();
   await expect(page).toHaveURL(/#\/memory$/);
 });
+
+test('the demo has no account to sign out of or delete', async ({ page }) => {
+  await page.goto('/#/settings');
+  await expect(page.getByText('체험 사용자')).toBeVisible();
+  await expect(button(page, '로그아웃')).toHaveCount(0);
+  await expect(button(page, '계정 삭제')).toHaveCount(0);
+});
